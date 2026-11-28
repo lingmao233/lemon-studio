@@ -30,6 +30,8 @@ import {
 import { secondTick } from "@t3tools/client-runtime/clock";
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useRef,
   useState,
@@ -81,6 +83,9 @@ import {
 import type { WorkflowPaneTab } from "./workflowPane.logic";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
+import { WEAVE_WORKFLOW } from "./weaveCanvas.logic";
+
+const WeaveCanvas = lazy(() => import("./WeaveCanvas"));
 
 /** An agent's thread, as a step names it: the linked environment it is in, or null for this one. */
 export interface WorkflowThreadTarget {
@@ -456,7 +461,10 @@ export function WorkflowRunFeed({
     <AnswerDrafts.Provider value={answerDrafts}>
       <article
         aria-label={run.title}
-        className="mx-auto flex w-full max-w-5xl min-w-0 flex-col px-5 pt-5 pb-10"
+        className={cn(
+          "mx-auto flex w-full min-w-0 flex-col px-5 pt-5 pb-10",
+          run.workflow === WEAVE_WORKFLOW ? "max-w-[100rem]" : "max-w-5xl",
+        )}
       >
         <header className="space-y-1">
           <Button
@@ -537,6 +545,17 @@ export function WorkflowRunFeed({
             </ul>
           )}
         </header>
+
+        {run.workflow === WEAVE_WORKFLOW && steps !== undefined ? (
+          <Suspense fallback={null}>
+            <WeaveCanvas
+              run={run}
+              steps={steps}
+              environmentId={environmentId}
+              onOpenThread={onOpenThread}
+            />
+          </Suspense>
+        ) : null}
 
         {detail.error ||
         feed === null ||

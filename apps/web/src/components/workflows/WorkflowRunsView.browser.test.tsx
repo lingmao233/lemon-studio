@@ -205,6 +205,50 @@ const page = (
 );
 
 describe("WorkflowRunsView", () => {
+  it("opens the real test evidence and review feedback from collaboration nodes", async () => {
+    setup(
+      {
+        runs: [run({ workflow: "weave-collaboration", runId: "weave", title: "Fix the parser" })],
+        questions: [],
+      },
+      {
+        weave: [
+          step({ name: "plan", kind: "agent", result: { summary: "Fix the parser.", tasks: [] } }),
+          step({ name: "dispatch-1", kind: "step", result: { taskId: "parser", title: "Parser" } }),
+          step({ name: "worker-1", kind: "agent", result: { summary: "Updated parser." } }),
+          step({
+            name: "verify-1",
+            kind: "step",
+            result: {
+              passed: false,
+              exitCode: 2,
+              command: "npm test",
+              output: "Unexpected END",
+              diff: "+parseEnd()",
+              changes: ["src/parser.ts"],
+            },
+          }),
+          step({
+            name: "review-1",
+            kind: "agent",
+            result: { decision: "revise", feedback: "Handle the missing closing token." },
+          }),
+        ],
+      },
+    );
+    await using _desktop = await desktop();
+    await using screen = await render(page("weave"));
+    const details = screen.getByRole("region", { name: "Selected step" });
+    await expect.element(details).toMatchTextContent("Handle the missing closing token.");
+    await screen.getByRole("button", { name: /Test run · Parser · Failed/ }).click();
+    await expect.element(details).toMatchTextContent("Exit code 2");
+    await expect.element(details).toMatchTextContent("Unexpected END");
+    await expect.element(details).toMatchTextContent("src/parser.ts");
+    await expect.element(details).toMatchTextContent("+parseEnd()");
+    await screen.getByRole("button", { name: /Review · Parser · Revision requested/ }).click();
+    await expect.element(details).toMatchTextContent("Handle the missing closing token.");
+  });
+
   it("opens on the question that waits, and answers it with the reason given", async () => {
     setup(
       {

@@ -2,7 +2,7 @@ import { workflowReferenceThreadId } from "@t3tools/client-runtime/workflows";
 import { EnvironmentId, type WorkflowRunSubject } from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { FileCode2Icon } from "lucide-react";
+import { FileCode2Icon, PlusIcon } from "lucide-react";
 import { lazy, Suspense, useState, type MouseEvent } from "react";
 
 import { isElectron } from "~/env";
@@ -39,6 +39,7 @@ const COPY_PATH = "copy-path";
 
 // The editor brings the code view's highlighter with it, which the run list has no use for.
 const WorkflowDefinitionEditor = lazy(() => import("./WorkflowDefinitionEditor"));
+const WeaveStartDialog = lazy(() => import("./WeaveStartDialog"));
 
 export interface WorkflowsSearch extends WorkflowPaneState {
   readonly env?: string;
@@ -92,6 +93,7 @@ export function WorkflowsPage() {
   const fileEnvironmentId =
     environmentId ?? (search.file === undefined || turnedOff ? null : asked);
   const [fileActions, setFileActions] = useState<HTMLElement | null>(null);
+  const [startingOn, setStartingOn] = useState<EnvironmentId | null>(null);
   const definitions = useEnvironmentQuery(
     fileEnvironmentId === null || search.file === undefined
       ? null
@@ -246,12 +248,31 @@ export function WorkflowsPage() {
               <div ref={setFileActions} className="flex shrink-0 items-center gap-2" />
             )}
             {environmentId === null || editing ? null : (
+              <Button size="sm" onClick={() => setStartingOn(environmentId)}>
+                <PlusIcon />
+                {gt("New collaboration")}
+              </Button>
+            )}
+            {environmentId === null || editing ? null : (
               <Button size="sm" variant="outline" onClick={() => openDefinitions(null)}>
                 <FileCode2Icon />
                 <T context="workflow definition files">Definitions</T>
               </Button>
             )}
           </WorkspacePageHeader>
+          {startingOn !== null && startingOn === environmentId ? (
+            <Suspense fallback={null}>
+              <WeaveStartDialog
+                key={startingOn}
+                environmentId={startingOn}
+                onClose={() => setStartingOn(null)}
+                onStarted={(runId) => {
+                  setStartingOn(null);
+                  go({ env: startingOn, run: runId });
+                }}
+              />
+            </Suspense>
+          ) : null}
           {editing && fileEnvironmentId !== null ? (
             <Suspense
               fallback={

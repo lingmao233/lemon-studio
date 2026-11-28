@@ -426,6 +426,7 @@ import {
   TextGeneratorError,
 } from "./settings.ts";
 import {
+  WeaveRunStartInput,
   WorkflowAnswerInput,
   WorkflowRequestError,
   WorkflowDefinitionChangeResult,
@@ -649,6 +650,7 @@ export const WS_METHODS = {
   workflowsAbout: "workflows.about",
   workflowsAnswer: "workflows.answer",
   workflowsResume: "workflows.resume",
+  workflowsStartWeave: "workflows.startWeave",
   workflowsCancel: "workflows.cancel",
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
@@ -2380,6 +2382,12 @@ const WsWorkflowsResumeRpc = Rpc.make(WS_METHODS.workflowsResume, {
   error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
 });
 
+const WsWorkflowsStartWeaveRpc = Rpc.make(WS_METHODS.workflowsStartWeave, {
+  payload: WeaveRunStartInput,
+  success: Schema.Struct({ runId: Schema.String }),
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
 const WsWorkflowsCancelRpc = Rpc.make(WS_METHODS.workflowsCancel, {
   payload: WorkflowRunCancelInput,
   error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
@@ -2585,6 +2593,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsAboutRpc,
   WsWorkflowsAnswerRpc,
   WsWorkflowsResumeRpc,
+  WsWorkflowsStartWeaveRpc,
   WsWorkflowsCancelRpc,
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,

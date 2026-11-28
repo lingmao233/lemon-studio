@@ -2009,6 +2009,14 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.workflowsResume,
       concurrency: workflowRunConcurrency,
     }),
+    startWeaveRun: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:workflows:start-weave",
+      tag: WS_METHODS.workflowsStartWeave,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.idempotencyKey]),
+      },
+    }),
     cancelWorkflowRun: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:workflows:cancel",
       tag: WS_METHODS.workflowsCancel,

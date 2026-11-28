@@ -1,121 +1,57 @@
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
-</p>
+# Weave Studio · 协作画布
 
-<h1 align="center">T3 Code</h1>
+为规划和执行分别选择模型，在一张画布上跟踪它们的交接。规划端拆分任务、决定依赖并复核结果。执行端在你选的 Git 工作目录里改代码、跑测试。每轮结束后，工作流独立运行测试，把退出码、输出和代码差异交回规划端。规划端可以验收、要求同一执行会话返工、调整方案或停止。
 
-<p align="center">The open-source control plane for coding agents.</p>
+这是基于 T3 Code v0.1.13 独立维护的本地 Web 应用，与 T3 Tools 无隶属或背书关系。源码基线为 [bc0f04d](https://github.com/pingdotgg/t3code/commit/bc0f04da94f64b5e487c598761a43b4cf06b2ac9)，采用 [MIT 许可证](LICENSE)。
 
-<p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
-</p>
+![本机 Codex 实跑画布，第一轮测试失败，规划端给出返工意见，第二轮测试通过并验收](docs/user/weave-canvas.png)
 
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
-</p>
+## Windows 启动
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
-
-It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
-
-## What you get
-
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
-
-## Install
-
-### Desktop app
-
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
-
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
-
-### Command line
-
-This installs the `t3` command. Run `t3` to start the server and open the web app.
-
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
-```
-
-On Windows, in PowerShell:
+需要 Git、带 npm 的 Node.js 和至少一个已登录的编码客户端。首次构建会联网安装上游锁定的工具与依赖，请保留数 GB 可用空间。两个角色可以使用同一个 Codex，也可以分别选不同客户端。
 
 ```powershell
-irm https://t3.codes/install.ps1 | iex
+git clone https://github.com/lingmao233/weave-studio.git
+cd weave-studio
+powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 ```
 
-To try it once without an install, run `npx t3@latest`.
+启动器在本机安装项目指定版本的 Node 与 pnpm，构建画布，然后启动只监听回环地址的服务。用终端给出的配对链接打开浏览器，保留终端窗口。默认端口是 4783；可以传 `-Port 4784`。更新源码后重新运行脚本。要重编译未提交的本地改动，传 `-Rebuild`。
 
-### Phone
+运行记录保存于 `%LOCALAPPDATA%\WeaveStudio\data`。启动器对新数据目录启用 Workflows；已有数据目录可以在 **Settings → Labs → Workflows** 启用。工作流继续运行需要本地服务在线。仓库里的 workflow 定义位于 [workflows](workflows/)，通过环境变量 `T3CODE_WORKFLOWS` 加载。
 
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+## 新建一次协作
 
-### Sign in to an agent
+1. 在 T3 项目列表中添加要修改的本地 Git 仓库。程序会实际修改这个目录，首次体验可以用下面的测试项目。
+2. 打开命令面板（Ctrl+K），选择 **Open workflows**，点击 **New collaboration / 新建协作**。界面语言可在设置中切换为简体中文。
+3. 选项目、填写目标。分别选择规划模型、执行模型、测试套件和最多执行轮数。只有可用的客户端才能运行。测试命令在所选目录中执行，该项目需已装好运行测试所需的依赖。
+4. 打开运行记录，点击画布节点。方案节点展示依赖；测试节点展示退出码、输出和 Git diff；复核节点展示规划端给出的理由。可以打开关联的真实会话、停止运行，或回到运行列表。
 
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
+模型请求工具权限时，点当前规划或执行节点里的「打开会话」处理。返回画布后可以继续跟踪同一轮。
 
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
+| 想使用的客户端     | 在另一台电脑上的配置                                                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex              | 登录 Codex CLI，在 **Settings → Providers** 中启用 Codex 并刷新。Windows 若只有桌面版且找不到 CLI，可安装官方独立 Codex CLI，指定其可执行文件。                         |
+| Claude Code        | 安装并登录 Claude Code，启用 Claude provider，然后在角色下拉框选账号可用的模型。                                                                                        |
+| DeepSeek Harness   | 先配置好 DSH 的凭据和模型，再打开 **Settings → Providers → Add provider → Show more → Local ACP command**。可执行文件填 `dsh`，把 `--profile` 和 `acp` 分两行填入参数。 |
+| Google Antigravity | 在 **Settings → Providers → Antigravity** 安装或选择运行时，在该页面单独登录。两个角色都可选账号返回的模型。                                                            |
 
-## "Wait, what are you selling me?"
+[T3 的 ACP 设置](docs/user/providers-acp.md) · [DSH 的 ACP 启动命令](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md) · [Antigravity 设置](docs/user/providers-antigravity.md)
 
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
+## 复现「失败 → 返工 → 通过」
 
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
+本机已用 Codex 的 `gpt-6.2-sol` 规划、`gpt-6-luna` 执行跑过这个例子。第一轮断言期望 0，实际得到 -1，测试退出码为 1。规划端据此派回修复。第二轮三项测试全部通过，退出码为 0，随后规划端验收。[查看两轮派工、测试输出和代码差异](scripts/weave-e2e/acceptance.json)。
 
-## Documentation
+在仓库根目录运行下面的命令。它会创建新的临时测试仓库，内含一个百分比函数和两项基线测试。它拒绝覆盖已有目录。
 
-- [Install and first run](./docs/user/install.md)
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Source control](./docs/user/source-control.md)
-- [Connect outside agents over MCP](./docs/user/outside-agents.md)
-- [FAQ](./docs/user/faq.md)
+```powershell
+$fixture = Join-Path $env:TEMP ("weave-percent-" + [guid]::NewGuid().ToString("N"))
+$task = node .\scripts\weave-e2e\seed.mjs $fixture | ConvertFrom-Json
+$task.goal
+```
 
-[All docs](./docs/README.md) has the full list.
+在界面里添加 `$fixture` 这个项目，把输出的目标贴到「新建协作」，两端选已登录的模型，测试选 `node --test`，最多两轮。第一轮添加回归断言并保留失败，第二轮由执行端依据规划端要求修复。应看到第一次退出码为 1、第二次为 0，以及规划端的两次复核。
 
-## Contributing
+## 上游与兼容范围
 
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
-
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
-
-## License
-
-The source code in this repository is licensed under the [MIT License](./LICENSE).
-
-## Trademarks and forks
-
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
-
-If you fork, redistribute, or build on T3 Code's source code:
-
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
-
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+本分支沿用 T3 的账户接入、模型选择、会话、权限、事件订阅和 Labs Workflows。首版画布面向本地 Web 客户端，原生移动客户端可使用上游运行列表。Claude、DSH 与 Antigravity 的具体模型和权限受各自运行时与账号影响。上游文档见 [T3 Code](https://github.com/pingdotgg/t3code/tree/v0.1.13)，品牌说明见 [TRADEMARK.md](TRADEMARK.md)。

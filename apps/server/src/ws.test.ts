@@ -2896,6 +2896,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
 );
 
 const workflowTags = [
+  WS_METHODS.workflowsStartWeave,
   WS_METHODS.workflowsGet,
   WS_METHODS.workflowsAnswer,
   WS_METHODS.workflowsResume,
@@ -2966,6 +2967,11 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
         ] as never),
     }),
     Layer.mock(Workflows.Workflows)({
+      start: (name, payload, options) =>
+        Effect.sync(() => {
+          calls.push({ name, payload, options });
+          return { runId: "weave-1" };
+        }),
       get: (runId) =>
         runId === workflowRun.runId
           ? Effect.succeed({ run: workflowRun, steps: [workflowStep], references: [] })
@@ -3186,5 +3192,37 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
       Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("starting Weave requires both test execution and agent operation permissions", () =>
+  Effect.gen(function* () {
+    const calls: Array<unknown> = [];
+    const payload = {
+      project: "/workspace/example",
+      goal: "Handle empty input",
+      planner: { instanceId: ProviderInstanceId.make("codex"), model: "planner-model" },
+      worker: { instanceId: ProviderInstanceId.make("deepseek-harness"), model: "worker-model" },
+      testPreset: "node-test" as const,
+      maxRounds: 3,
+    };
+    const input = { ...payload, idempotencyKey: "submission-1" };
+    for (const scope of [AuthTerminalOperateScope, AuthOrchestrationOperateScope]) {
+      const denied = yield* makeWorkflowClient([scope], calls);
+      const error = yield* denied[WS_METHODS.workflowsStartWeave](input).pipe(Effect.flip);
+      assert.equal(error._tag, "EnvironmentAuthorizationError");
+    }
+    const client = yield* makeWorkflowClient(
+      [AuthTerminalOperateScope, AuthOrchestrationOperateScope],
+      calls,
+    );
+    assert.deepEqual(yield* client[WS_METHODS.workflowsStartWeave](input), { runId: "weave-1" });
+    assert.deepEqual(calls, [
+      {
+        name: "weave-collaboration",
+        payload,
+        options: { idempotencyKey: "submission-1", version: 1 },
+      },
+    ]);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );

@@ -1,6 +1,9 @@
 import * as Schema from "effect/Schema";
 
+import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { IssueRef } from "./issue.ts";
+import { ModelSelection } from "./modelSelection.ts";
+import { RuntimeMode } from "./providerPolicy.ts";
 import { PullRequestRef } from "./pullRequest.ts";
 
 export const WorkflowRunStatus = Schema.Literals([
@@ -323,6 +326,27 @@ export const WorkflowAnswerInput = Schema.Struct({
 });
 
 export const WorkflowRunResumeInput = Schema.Struct({ runId: Schema.String });
+
+const WeaveTestPreset = Schema.Literals([
+  "node-test",
+  "npm-test",
+  "bun-test",
+  "pytest",
+  "cargo-test",
+  "go-test",
+  "dotnet-test",
+]);
+
+export const WeaveRunStartInput = Schema.Struct({
+  idempotencyKey: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  project: TrimmedNonEmptyString,
+  goal: TrimmedNonEmptyString.check(Schema.isMaxLength(32_768)),
+  planner: ModelSelection,
+  worker: ModelSelection,
+  testPreset: WeaveTestPreset,
+  maxRounds: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+  runtimeMode: Schema.optionalKey(RuntimeMode),
+});
 
 export const WorkflowRunCancelInput = Schema.Struct({
   runId: Schema.String,
