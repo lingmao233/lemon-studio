@@ -27,6 +27,17 @@ export const PROVIDER_STATUS_STYLES = {
 
 export type ProviderStatusKey = keyof typeof PROVIDER_STATUS_STYLES;
 
+export function providerDiagnosticMessage(message: string, resolve: MessageResolver): string {
+  if (message.startsWith("DeepSeek Harness was not found.")) {
+    return resolve(
+      msg(
+        "Weave could not locate DeepSeek Harness. In this provider’s Runtime settings, set Executable to the full path of DeepSeek Harness.exe or your dsh command, then refresh the provider status.",
+      ),
+    );
+  }
+  return message;
+}
+
 /** The server names a custom endpoint in English; other auth labels are product or plan names. */
 export function providerAuthLabel(
   auth: Pick<ServerProvider["auth"], "label" | "type">,
@@ -79,7 +90,9 @@ export function getProviderSummary(
   if (!provider.installed) {
     return {
       headline: resolve(msg("Not found", { $context: "provider status, CLI is missing" })),
-      detail: provider.message ?? resolve(msg("CLI not detected on PATH.")),
+      detail: provider.message
+        ? providerDiagnosticMessage(provider.message, resolve)
+        : resolve(msg("CLI not detected on PATH.")),
     };
   }
   if (provider.auth.status === "unauthenticated") {

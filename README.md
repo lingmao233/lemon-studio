@@ -2,17 +2,17 @@
 
 为规划和执行分别选择模型，在一张画布上跟踪它们的交接。规划端拆分任务、决定依赖并复核结果。执行端在你选的 Git 工作目录里改代码、跑测试。每轮结束后，工作流独立运行测试，把退出码、输出和代码差异交回规划端。规划端可以验收、要求同一执行会话返工、调整方案或停止。
 
-这是基于 T3 Code v0.1.13 独立维护的本地 Web 应用，与 T3 Tools 无隶属或背书关系。源码基线为 [bc0f04d](https://github.com/pingdotgg/t3code/commit/bc0f04da94f64b5e487c598761a43b4cf06b2ac9)，采用 [MIT 许可证](LICENSE)。
+这是基于 T3 Code v0.1.13 独立维护的本地应用，提供 Windows 桌面窗口和源码版 Web 客户端，与 T3 Tools 无隶属或背书关系。源码基线为 [bc0f04d](https://github.com/pingdotgg/t3code/commit/bc0f04da94f64b5e487c598761a43b4cf06b2ac9)，采用 [MIT 许可证](LICENSE)。
 
 ![本机 Codex 实跑画布，第一轮测试失败，规划端给出返工意见，第二轮测试通过并验收](docs/user/weave-canvas.png)
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.3 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.3/Weave-Studio-0.1.3-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.3)
-2. 从开始菜单打开 **Weave Studio**，应用会在默认浏览器中打开本地界面。首次启动默认使用简体中文。安装包内含 Node.js、npm、Git 和协作画布。
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.4 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.4/Weave-Studio-0.1.4-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.4)
+2. 从开始菜单打开 **Weave Studio**，或双击安装目录下的 `WeaveStudio.exe`。协作画布会在自己的桌面窗口中打开，首次默认使用简体中文。安装包内含 Node.js、npm 和 Git。桌面窗口使用 Microsoft WebView2，缺少该组件的电脑首次启动时需要联网安装。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。在命令面板选择 **打开工作流 → 新建协作**，分别指定规划模型和执行模型。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
-关闭浏览器后，可以从 Windows 通知区域选择 **打开协作画布** 返回。等当前任务结束后，选择 **退出 Weave Studio** 即可关闭本地服务。运行记录保存在 `%LOCALAPPDATA%\WeaveStudio\data`，卸载应用后仍可保留。安装程序按当前 Windows 用户安装。
+关闭窗口后，协作任务会继续运行。再次双击 Weave Studio 或从通知区域选择 **打开协作画布** 即可返回。等当前任务结束后，选择 **退出 Weave Studio** 即可关闭本地服务。项目、运行记录和提供方设置沿用原有数据目录 `%LOCALAPPDATA%\WeaveStudio\data`。安装程序按当前 Windows 用户安装。
 
 如果旧版安装器在写入 `LICENSE.txt` 时弹出“中止 / 重试 / 忽略”，请选择 **中止**。首次安装可在“选择安装位置”页使用当前账户可写的新空目录。默认位置是 `%LOCALAPPDATA%\Programs\Weave Studio`。覆盖升级请先从通知区域退出 Weave Studio，关闭占用旧安装文件的程序，再重新运行安装包。
 
@@ -43,16 +43,18 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 
 ![Windows 中文版的提供方列表，包含 DeepSeek Harness 和 Antigravity](docs/user/weave-providers.png)
 
-| 想使用的客户端     | 在另一台电脑上的配置                                                                                                                                |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex              | 登录 Codex CLI，在 **Settings → Providers** 中启用 Codex 并刷新。Windows 若只有桌面版且找不到 CLI，可安装官方独立 Codex CLI，指定其可执行文件。     |
-| Claude Code        | 安装并登录 Claude Code，启用 Claude provider，然后在角色下拉框选账号可用的模型。                                                                    |
-| DeepSeek Harness   | 在运行项目的电脑上安装 DSH 并配置模型和凭据。打开 **设置 → 智能体提供方 → 添加提供方**，直接选择 **DeepSeek Harness**。它使用本机 DSH 的 ACP 模式。 |
-| Google Antigravity | 在同一页面选择 **Antigravity**。有 `agy.exe` 时可指定其完整路径；只有桌面 IDE 时，可在提供方设置中安装托管运行时，再按提示登录。                    |
+| 想使用的客户端     | 在另一台电脑上的配置                                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex              | 登录 Codex CLI，在 **Settings → Providers** 中启用 Codex 并刷新。Windows 若只有桌面版且找不到 CLI，可安装官方独立 Codex CLI，指定其可执行文件。                                   |
+| Claude Code        | 安装并登录 Claude Code，启用 Claude provider，然后在角色下拉框选账号可用的模型。                                                                                                  |
+| DeepSeek Harness   | 已安装官方 **DeepSeek Harness 桌面版** 时，在 **设置 → 智能体提供方 → 添加提供方** 选 **DeepSeek Harness (DSH)**，可执行文件留在“自动检测”。已添加过的实例点 **刷新提供方状态**。 |
+| Google Antigravity | 在同一页面选择 **Antigravity**。有 `agy.exe` 时可指定其完整路径；只有桌面 IDE 时，可在提供方设置中安装托管运行时，再按提示登录。                                                  |
 
 设置完成后，按 **Ctrl+K → 打开工作流 → 新建协作**。点击 **规划与验收** 或 **编码与测试** 卡片中当前显示的模型名称，在弹层中先选提供方，再选模型。例如，左侧选 Claude 的 Opus，右侧选 DeepSeek Harness 返回的模型。
 
-如果这台 Windows 电脑还没有 DSH，可以在 PowerShell 中用安装包自带的 npm 安装。下面的命令会把 DSH 装在当前用户的 npm 目录，Weave Studio 会自动检查这里。随后按 DSH 的提示配置模型和凭据。
+如果桌面版装在自定义目录且没有被找到，右键它的 Windows 快捷方式，打开 **属性** 并复制 **目标** 中的 `DeepSeek Harness.exe` 完整路径。在已有 DSH 实例的 **运行环境 → 可执行文件** 粘贴路径并刷新。Weave 会调用桌面版附带的命令行，DSH 桌面窗口可以保持关闭。账号和模型在 DSH 中配置。[DeepSeek 官方桌面版说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md)
+
+如果更喜欢单独使用 CLI，可以在 PowerShell 中用 Weave 自带的 npm 安装到当前用户目录。
 
 ```powershell
 $weaveDir = (Get-ItemProperty 'HKCU:\Software\Weave Studio').InstallDir

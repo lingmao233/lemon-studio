@@ -20,6 +20,7 @@ internal static class WeaveStudio {
     static SafeFileHandle serverJob;
     static NotifyIcon tray;
     static Control ui;
+    static DesktopWindow window;
     static string startupError;
 
     [STAThread]
@@ -48,7 +49,7 @@ internal static class WeaveStudio {
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, name + "-show"))
             using (var close = new EventWaitHandle(false, EventResetMode.AutoReset, name + "-quit")) {
                 if (!owner) {
-                    if (!quit) { show.Set(); return 0; }
+                    if (!quit) { if (!noBrowser) show.Set(); return 0; }
                     close.Set();
                     try { if (!mutex.WaitOne(20000)) return 1; }
                     catch (AbandonedMutexException) { }
@@ -71,6 +72,7 @@ internal static class WeaveStudio {
                     tray.ContextMenuStrip = menu;
                     tray.DoubleClick += delegate { OpenCanvas(); };
                     tray.Visible = true;
+                    if (!noBrowser) OpenCanvas();
                     server = new Process { StartInfo = Node(Quote(ServerScript()) + " --host 127.0.0.1 --port " + port + " --base-dir " + Quote(data) + " --no-browser"), EnableRaisingEvents = true };
                     server.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) {
                         if (e.Data == null) return;
@@ -79,7 +81,11 @@ internal static class WeaveStudio {
                         if (line.StartsWith(marker, StringComparison.OrdinalIgnoreCase)) {
                             Uri url;
                             if (LocalUrl(line.Substring(marker.Length).Trim(), out url))
-                                Post(delegate { ready = true; tray.Text = app + " · 本地服务运行中"; if (!noBrowser) Browse(url); });
+                                Post(delegate {
+                                    ready = true;
+                                    tray.Text = app + " · 本地服务运行中";
+                                    if (window != null) window.NavigateLocal(url);
+                                });
                         }
                     };
                     server.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) {
@@ -99,7 +105,12 @@ internal static class WeaveStudio {
                     timer.Tick += delegate { if (close.WaitOne(0)) Stop(); else if (show.WaitOne(0)) OpenCanvas(); };
                     timer.Start();
                     try { Application.Run(); }
-                    finally { stopping = true; StopServer(); tray.Visible = false; }
+                    finally {
+                        stopping = true;
+                        if (window != null) window.Dispose();
+                        StopServer();
+                        tray.Visible = false;
+                    }
                 }
                 mutex.ReleaseMutex();
             }
@@ -133,18 +144,27 @@ internal static class WeaveStudio {
     static bool LocalUrl(string text, out Uri uri) {
         Uri candidate;
         uri = null;
-        if (!Uri.TryCreate(text, UriKind.Absolute, out candidate) || candidate.Scheme != "http" || !candidate.IsLoopback || candidate.Port != port) return false;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out candidate) || !IsLocal(candidate)) return false;
         uri = candidate;
         return true;
     }
-    static void Browse(Uri uri) {
-        try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
-        catch (Exception error) { MessageBox.Show("无法打开默认浏览器。\n" + error.Message, app); }
+    internal static bool IsLocal(Uri uri) {
+        return uri != null && uri.Scheme == "http" && uri.Host == "127.0.0.1" &&
+            uri.Port == port && uri.UserInfo.Length == 0;
     }
     static void OpenCanvas() {
-        if (!ready || pairing || stopping) return;
+        if (stopping) return;
+        if (window == null) {
+            window = new DesktopWindow(data, PairWindow);
+            window.Icon = tray.Icon;
+        }
+        window.RestoreWindow();
+        PairWindow();
+    }
+    static void PairWindow() {
+        if (!ready || pairing || stopping || window == null || window.HasSession) return;
         pairing = true;
-        // Each click can pair a new browser profile. Never persist or log the one-time credential.
+        // A tray-only launch has no web profile until its window is requested.
         ThreadPool.QueueUserWorkItem(delegate {
             Uri target = null;
             try {
@@ -161,8 +181,8 @@ internal static class WeaveStudio {
                     }
                     error.Wait(1000);
                 }
-            } catch (Exception) { /* A browser paired earlier can still reconnect at the local origin. */ }
-            Post(delegate { pairing = false; Browse(target ?? new Uri("http://127.0.0.1:" + port + "/")); });
+            } catch (Exception) { /* An already paired profile can reconnect at its local origin. */ }
+            Post(delegate { pairing = false; window.NavigateLocal(target ?? new Uri("http://127.0.0.1:" + port + "/")); });
         });
     }
     static void Post(Action action) {

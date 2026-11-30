@@ -22,6 +22,17 @@ const provider: ServerProvider = {
 };
 
 describe("getProviderSummary", () => {
+  it("offers the desktop executable when a saved DSH instance reports the old npm-only diagnostic", () => {
+    const { detail } = getProviderSummary({
+      ...provider,
+      installed: false,
+      message:
+        "DeepSeek Harness was not found. On this environment, install @deepseek-ai/dsh with npm install -g @deepseek-ai/dsh, then restart the host or configure its executable path.",
+    });
+    expect(detail).toContain("DeepSeek Harness.exe");
+    expect(detail).toContain("refresh the provider status");
+  });
+
   it("does not hide a provider error behind a previous authenticated state", () => {
     expect(
       getProviderSummary({

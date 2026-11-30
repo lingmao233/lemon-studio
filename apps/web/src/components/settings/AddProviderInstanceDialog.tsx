@@ -527,15 +527,31 @@ export function AddProviderInstanceDialog({
                   aria-labelledby="add-instance-driver-label"
                 />
                 {isDshPreset ? (
-                  <p className="text-xs text-muted-foreground">
-                    {gt(
-                      "This uses DeepSeek Harness on {environment}. If dsh is missing, install it there with {command}, then restart Weave Studio.",
-                      {
-                        environment: environmentLabel,
-                        command: "npm install -g @deepseek-ai/dsh",
-                      },
+                  <SettingsRow
+                    title={<label htmlFor="add-dsh-path">{gt("DSH executable")}</label>}
+                    description={gt(
+                      "Weave looks for DeepSeek Harness on {environment}. For a custom installation, paste the full path to DeepSeek Harness.exe or the dsh command.",
+                      { environment: environmentLabel },
                     )}
-                  </p>
+                    control={
+                      <Input
+                        id="add-dsh-path"
+                        size="sm"
+                        placeholder={gt("Auto-detect")}
+                        value={
+                          configDraft.commandPath === "dsh"
+                            ? ""
+                            : String(configDraft.commandPath ?? "")
+                        }
+                        onChange={(event) =>
+                          setConfigDraft({
+                            ...configDraft,
+                            commandPath: event.target.value || "dsh",
+                          })
+                        }
+                      />
+                    }
+                  />
                 ) : null}
                 <MultipleAccountsNote environmentId={environmentId} driver={driver} />
               </div>

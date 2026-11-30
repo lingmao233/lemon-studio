@@ -50,6 +50,13 @@ import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStr
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 
+import {
+  isDshCommand,
+  makeWindowsDshResolver,
+  missingDsh,
+  windowsDshRegistryQuery,
+} from "./windowsDsh.ts";
+
 const ACP_REGISTRY_URL = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
 
 const MAX_REGISTRY_BYTES = 1024 * 1024;
@@ -2035,46 +2042,60 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
     },
   );
 
-  const missingDsh =
-    "DeepSeek Harness was not found. On this environment, install @deepseek-ai/dsh with npm install -g @deepseek-ai/dsh, then restart the host or configure its executable path.";
-  const isDshCommand = (command: string) => /(?:^|[\\/])dsh(?:\.exe|\.cmd)?$/iu.test(command);
+  const resolveWindowsDsh = yield* makeWindowsDshResolver({
+    resolveExecutable,
+    hostEnvironment,
+    npmEntry: Effect.fn("AcpRegistryCatalog.dshNpmEntry")(function* (root: string) {
+      const manifest = yield* fileSystem
+        .readFileString(path.join(root, "package.json"))
+        .pipe(Effect.flatMap(decodeNpmPackageManifest), Effect.option);
+      if (Option.isNone(manifest) || manifest.value.name !== "@deepseek-ai/dsh") return undefined;
+      const bin = manifest.value.bin;
+      const entry = typeof bin === "string" ? bin : bin.dsh;
+      const segments = entry && normalizeRegistryCommandPath(entry);
+      if (!segments) return undefined;
+      const script = path.join(root, ...segments);
+      const stat = yield* fileSystem.stat(script).pipe(Effect.option);
+      return Option.isSome(stat) && stat.value.type === "File" ? script : undefined;
+    }),
+    registeredDesktops: Effect.gen(function* () {
+      const systemRoot = hostEnvironment.SystemRoot ?? hostEnvironment.SYSTEMROOT;
+      if (!systemRoot || !path.isAbsolute(systemRoot)) return [];
+      const ps = path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+      const result = yield* runCommand(
+        ps,
+        ["-NoProfile", "-NonInteractive", "-Command", windowsDshRegistryQuery],
+        { env: hostEnvironment, timeout: "3 seconds", maxStdoutBytes: 4096 },
+      ).pipe(Effect.option);
+      return Option.isSome(result) ? result.value.trim().split(/\r?\n/u).filter(Boolean) : [];
+    }),
+    npmPrefix: Effect.fn("AcpRegistryCatalog.dshNpmPrefix")(function* (
+      environment: NodeJS.ProcessEnv,
+    ) {
+      const npm = yield* resolveExecutable("npm.cmd", environment);
+      if (!npm || path.basename(npm).toLowerCase() !== "npm.cmd") return undefined;
+      const result = yield* runCommand(npm, ["prefix", "--global"], {
+        env: environment,
+        timeout: "4 seconds",
+        maxStdoutBytes: 4096,
+      }).pipe(Effect.option);
+      return Option.isSome(result) ? result.value.trim() : undefined;
+    }),
+  });
+
   const resolveLocalLaunch = Effect.fn("AcpRegistryCatalog.resolveLocalLaunch")(function* (
     configuredCommand: string,
     environment: NodeJS.ProcessEnv,
   ) {
-    let command = yield* resolveExecutable(configuredCommand, environment);
-    if (!command && platform === "win32" && /^dsh(?:\.cmd)?$/iu.test(configuredCommand)) {
-      const appData = environment.APPDATA ?? environment.AppData;
-      if (appData && path.isAbsolute(appData)) {
-        command = yield* resolveExecutable(path.join(appData, "npm", "dsh.cmd"), environment);
-      }
+    if (platform === "win32" && isDshCommand(configuredCommand)) {
+      return yield* resolveWindowsDsh(configuredCommand, environment).pipe(
+        Effect.mapError((detail) => new AcpRegistryError({ reason: "runner_unavailable", detail })),
+      );
     }
+    const command = yield* resolveExecutable(configuredCommand, environment);
     if (!command) return undefined;
     if (platform !== "win32" || !/\.(?:cmd|bat)$/iu.test(command)) {
-      return { command, args: [] as ReadonlyArray<string> };
-    }
-    // npm's global Windows launcher sits alongside node_modules. Bypass the batch interpreter.
-    if (/(?:^|[\\/])dsh\.cmd$/iu.test(command)) {
-      const binDir = path.dirname(command);
-      const packageRoot = path.join(binDir, "node_modules", "@deepseek-ai", "dsh");
-      const manifest = yield* fileSystem
-        .readFileString(path.join(packageRoot, "package.json"))
-        .pipe(Effect.flatMap(decodeNpmPackageManifest), Effect.option);
-      if (Option.isSome(manifest) && manifest.value.name === "@deepseek-ai/dsh") {
-        const bin = manifest.value.bin;
-        const entry = typeof bin === "string" ? bin : bin.dsh;
-        const segments = entry && normalizeRegistryCommandPath(entry);
-        if (segments) {
-          const script = path.join(packageRoot, ...segments);
-          const scriptInfo = yield* fileSystem.stat(script).pipe(Effect.option);
-          const node =
-            (yield* resolveExecutable(path.join(binDir, "node.exe"), environment)) ??
-            (yield* resolveExecutable("node.exe", environment));
-          if (node && Option.isSome(scriptInfo) && scriptInfo.value.type === "File") {
-            return { command: node, args: [script] };
-          }
-        }
-      }
+      return { command, args: [] as ReadonlyArray<string>, env: environment };
     }
     return yield* new AcpRegistryError({
       reason: "runner_unavailable",
@@ -2318,7 +2339,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
             command: absoluteCommand,
             args: [...launch.args, ...settings.commandArgs],
             cwd,
-            env,
+            env: launch.env,
             shell: false,
           },
         } satisfies ResolvedAcpRegistryAgent;

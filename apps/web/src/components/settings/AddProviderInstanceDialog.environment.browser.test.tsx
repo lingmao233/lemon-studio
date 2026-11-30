@@ -214,7 +214,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     setup();
     await using _screen = await render(dialog());
     await act(async () => radio("DeepSeek Harness (DSH)")!.click());
-    expect(document.body.textContent).toContain("npm install -g @deepseek-ai/dsh");
+    expect(input("#add-dsh-path").placeholder).toBe("Auto-detect");
     expect(document.body.textContent).not.toContain("Use Kilo Code");
     await click("Next");
     await click("Add instance");
@@ -228,6 +228,23 @@ describe("AddProviderInstanceDialog environment routing", () => {
         config: { source: "local", commandPath: "dsh", commandArgs: ["--profile", "acp"] },
       },
     });
+  });
+
+  it("keeps a custom DeepSeek Harness executable and its ACP arguments", async () => {
+    setup();
+    await using _screen = await render(dialog());
+    await act(async () => radio("DeepSeek Harness (DSH)")!.click());
+    const path = "D:\\应用\\DeepSeek Harness\\DeepSeek Harness.exe";
+    await type("#add-dsh-path", path);
+    await click("Next");
+    await click("Add instance");
+    expect(settingsHooks.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instance: expect.objectContaining({
+          config: { source: "local", commandPath: path, commandArgs: ["--profile", "acp"] },
+        }),
+      }),
+    );
   });
 
   it("awaits an atomic create before closing and retains prepared ACP metadata", async () => {

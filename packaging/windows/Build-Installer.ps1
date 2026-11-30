@@ -1,7 +1,7 @@
 # Build on x64 Windows with the repository's pinned Node, pnpm and workspace dependencies.
 [CmdletBinding()]
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.3',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.4',
     [string]$OutputDirectory,
     [string]$CacheDirectory = (Join-Path $env:LOCALAPPDATA 'WeaveStudio/packaging-cache'),
     [string]$MinGitArchive
@@ -34,7 +34,7 @@ function Get-Asset([string]$Url, [string]$Hash) {
         $partial = "$archive.$([guid]::NewGuid().ToString('N')).download"
         try {
             & curl.exe --fail --location --silent --show-error --retry 3 --output $partial $Url
-            Require-Exit 'Downloading archive'
+            if ($LASTEXITCODE -ne 0) { Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $partial }
             if ((Get-FileHash -Algorithm SHA256 -LiteralPath $partial).Hash -ne $Hash) { throw "Archive checksum mismatch: $Url" }
             [IO.File]::Copy($partial, $archive, $true)
         } finally {
@@ -88,11 +88,31 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'workflows/weave-collaboration.ts') -Destination (Join-Path $payload 'workflows')
     Copy-Item -Recurse -LiteralPath (Join-Path $root 'workflows/lib') -Destination (Join-Path $payload 'workflows/lib')
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $payload 'LICENSE.txt')
+    $sdkVersion = '1.0.4370.26'
+    $sdk = Get-Asset "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$sdkVersion/microsoft.web.webview2.$sdkVersion.nupkg" '1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4'
+    $sdkStage = Join-Path $work 'webview-sdk'
+    $webview = Join-Path $payload 'webview2'
+    [void][IO.Directory]::CreateDirectory($sdkStage)
+    [void][IO.Directory]::CreateDirectory($webview)
+    & $tar -xf $sdk -C $sdkStage 'lib/net462/Microsoft.Web.WebView2.Core.dll' 'lib/net462/Microsoft.Web.WebView2.WinForms.dll' 'runtimes/win-x64/native/WebView2Loader.dll' 'LICENSE.txt'
+    Require-Exit 'Extracting Microsoft WebView2 SDK'
+    $core = Join-Path $payload 'Microsoft.Web.WebView2.Core.dll'
+    $forms = Join-Path $payload 'Microsoft.Web.WebView2.WinForms.dll'
+    Copy-Item -LiteralPath (Join-Path $sdkStage 'lib/net462/Microsoft.Web.WebView2.Core.dll') -Destination $core
+    Copy-Item -LiteralPath (Join-Path $sdkStage 'lib/net462/Microsoft.Web.WebView2.WinForms.dll') -Destination $forms
+    Copy-Item -LiteralPath (Join-Path $sdkStage 'runtimes/win-x64/native/WebView2Loader.dll') -Destination $webview
+    Copy-Item -LiteralPath (Join-Path $sdkStage 'LICENSE.txt') -Destination (Join-Path $webview 'SDK-LICENSE.txt')
+    $bootstrapper = Get-Asset 'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/9b528ab8-af1b-4197-aff0-5f4ef619d36e/MicrosoftEdgeWebview2Setup.exe' '32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4'
+    $signature = Get-AuthenticodeSignature -LiteralPath $bootstrapper
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Microsoft Corporation') {
+        throw 'The WebView2 bootstrapper must carry a valid Microsoft signature.'
+    }
+    Copy-Item -LiteralPath $bootstrapper -Destination $webview
     $icon = Join-Path $root 'apps/web/public/favicon.ico'
     $assembly = Join-Path $work 'Version.cs'
     [IO.File]::WriteAllText($assembly, "[assembly: System.Reflection.AssemblyProduct(""Weave Studio"")]`n[assembly: System.Reflection.AssemblyFileVersion(""$Version.0"")]")
-    & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/win32icon:$icon" "/out:$payload/WeaveStudio.exe" (Join-Path $PSScriptRoot 'WeaveStudio.cs') $assembly
-    Require-Exit 'Building the tray launcher'
+    & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/reference:$core" "/reference:$forms" "/win32icon:$icon" "/out:$payload/WeaveStudio.exe" (Join-Path $PSScriptRoot 'WeaveStudio.cs') (Join-Path $PSScriptRoot 'DesktopWindow.cs') $assembly
+    Require-Exit 'Building the desktop window and tray launcher'
     # Same Unicode NSIS distribution and checksum as this checkout's electron-builder.
     $nsisArchive = Get-Asset 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z' '9877df902530f96357d13a7a31ae2b9df67f48b11ffc9a1700a7c961574ec5fa'
     & $tar -xf $nsisArchive -C $nsis

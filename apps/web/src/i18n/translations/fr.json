@@ -13065,5 +13065,7 @@
   "3a902d7361a3bac3": "This connection cannot start a collaboration.",
   "a6db2734311c4fb6": "Start collaboration",
   "1979f422897b69b5": "Use installed DeepSeek Harness (DSH)",
-  "8e1f6438bd547cd7": "This uses DeepSeek Harness on {environment}. If dsh is missing, install it there with {command}, then restart Weave Studio."
+  "e83db670e55a2e8f": "Exécutable DSH",
+  "f208dc28b07d3d06": "Weave recherche DeepSeek Harness sur {environment}. Pour une installation personnalisée, collez le chemin complet vers DeepSeek Harness.exe ou la commande dsh.",
+  "556377823db6e9fa": "Weave ne trouve pas DeepSeek Harness. Dans les paramètres d’exécution de ce fournisseur, indiquez le chemin complet vers DeepSeek Harness.exe ou la commande dsh dans le champ de l’exécutable, puis actualisez l’état du fournisseur."
 }
