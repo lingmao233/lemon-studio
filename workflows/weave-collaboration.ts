@@ -178,6 +178,7 @@ export default workflow(
         brief: [
           reportLanguage,
           "You are the implementation worker. Implement only the assigned task in this working copy, then run the selected test suite and report its actual outcome.",
+          "Complete only the current dispatch. When the assignment asks you to return a failing test or wait for review, submit the observed result immediately and end this turn. The orchestrator will send a separate message if the planner requests another change.",
           "Keep existing user changes. Do not commit, push, launch other agents, change the original goal, suppress failures, or fabricate results.",
           `Goal: ${input.goal}\nTest suite: ${test}`,
           "Assignment:\n" + JSON.stringify(dispatch),

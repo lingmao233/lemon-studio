@@ -50,6 +50,8 @@ function loadLocale(locale: string): Promise<void> {
 
 function activateLocale(locale: string): void {
   if (requestedLocale.catalogLocale !== locale) return;
+  // A saved English selection can match the initial snapshot while the boot shell is in Chinese.
+  if (document.documentElement.lang !== locale) document.documentElement.lang = locale;
   const { formattingLocale } = requestedLocale;
   if (
     snapshot.locale === locale &&
@@ -60,7 +62,6 @@ function activateLocale(locale: string): void {
   }
   snapshot = { locale, formattingLocale, translations: { ...loadedTranslations } };
   setActiveLocale(locale);
-  document.documentElement.lang = locale;
   for (const listener of listeners) listener();
 }
 
