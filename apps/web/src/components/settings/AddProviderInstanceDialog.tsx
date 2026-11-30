@@ -69,6 +69,8 @@ import { useSecretSources } from "./SecretSourceInput";
 const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
 const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
+// oxlint-disable-next-line t3code/no-untranslated-copy -- Product names are displayed in every locale.
+const DSH_OPTION = { driverKind: ACP_REGISTRY_DRIVER_KIND, label: "DeepSeek Harness (DSH)" };
 const DEFAULT_DRIVER_OPTION = providerClients.definitions[0]!;
 const DRIVER_OPTIONS = providerClients.definitions.filter(
   (option) => option.driverKind !== ACP_REGISTRY_DRIVER_KIND,
@@ -99,8 +101,10 @@ function ProviderOptionGrid({
   onValueChange,
   ...labelProps
 }: {
-  readonly options: ReadonlyArray<ProviderClientDefinition>;
-  readonly value: ProviderDriverKind;
+  readonly options: ReadonlyArray<
+    Pick<ProviderClientDefinition, "driverKind" | "label" | "badgeLabel">
+  >;
+  readonly value: string;
   readonly disabled: boolean;
   readonly onValueChange: (value: string) => void;
   readonly "aria-label"?: string;
@@ -193,7 +197,9 @@ export function AddProviderInstanceDialog({
   const [localEnvironment, setLocalEnvironment] = useState<
     ReadonlyArray<ProviderInstanceEnvironmentVariable>
   >([]);
-  const [isManualAcpConfiguration, setIsManualAcpConfiguration] = useState(false);
+  const [acpConfiguration, setAcpConfiguration] = useState<"manual" | "dsh" | null>(null);
+  const isManualAcpConfiguration = acpConfiguration !== null;
+  const isDshPreset = acpConfiguration === "dsh";
   const [showMoreProviders, setShowMoreProviders] = useState(initialShowMoreProviders);
   const [configByDriver, setConfigByDriver] = useState<Record<string, Record<string, unknown>>>({});
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -256,7 +262,11 @@ export function AddProviderInstanceDialog({
       : gt("Select an ACP or configure one manually.");
   const wizardStepSummaries = isAcpRegistry
     ? ([
-        isLocalAcp ? gt("Local ACP command") : (selectedAcp?.name ?? (manualAgentId || null)),
+        isDshPreset
+          ? DSH_OPTION.label
+          : isLocalAcp
+            ? gt("Local ACP command")
+            : (selectedAcp?.name ?? (manualAgentId || null)),
         previewLabel,
         null,
       ] as const)
@@ -273,8 +283,12 @@ export function AddProviderInstanceDialog({
     });
   };
   const selectDriver = (value: string) => {
+    if (value === ACP_REGISTRY_DRIVER_KIND) {
+      handleLocalAcpConfiguration("dsh");
+      return;
+    }
     setDriver(ProviderDriverKind.make(value));
-    setIsManualAcpConfiguration(false);
+    setAcpConfiguration(null);
     setHasAttemptedSubmit(false);
   };
   const setIdentityDraft = (update: Partial<ProviderIdentityDraft>) => {
@@ -324,7 +338,7 @@ export function AddProviderInstanceDialog({
       existingIds,
     );
     setSelectedAcp(agent);
-    setIsManualAcpConfiguration(false);
+    setAcpConfiguration(null);
     setIdentityByDriver((existing) =>
       updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
         label: nextLabel,
@@ -346,7 +360,7 @@ export function AddProviderInstanceDialog({
   const handleManualAcpConfiguration = () => {
     setDriver(ACP_REGISTRY_DRIVER_KIND);
     setSelectedAcp(null);
-    setIsManualAcpConfiguration(true);
+    setAcpConfiguration("manual");
     setConfigByDriver((existing) => {
       const next = { ...existing };
       delete next[ACP_REGISTRY_DRIVER_KIND];
@@ -361,17 +375,20 @@ export function AddProviderInstanceDialog({
     setHasAttemptedSubmit(false);
   };
 
-  const handleLocalAcpConfiguration = () => {
+  const handleLocalAcpConfiguration = (preset?: "dsh") => {
     setDriver(ACP_REGISTRY_DRIVER_KIND);
     setSelectedAcp(null);
-    setIsManualAcpConfiguration(true);
+    setAcpConfiguration(preset ?? "manual");
     setConfigByDriver((existing) => ({
       ...existing,
-      [ACP_REGISTRY_DRIVER_KIND]: { source: "local", commandArgs: [] },
+      [ACP_REGISTRY_DRIVER_KIND]:
+        preset === "dsh"
+          ? { source: "local", commandPath: "dsh", commandArgs: ["--profile", "acp"] }
+          : { source: "local", commandArgs: [] },
     }));
     setIdentityByDriver((existing) =>
       updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
-        label: gt("Local ACP"),
+        label: preset === "dsh" ? DSH_OPTION.label : gt("Local ACP"),
         instanceIdOverride: null,
       }),
     );
@@ -499,12 +516,27 @@ export function AddProviderInstanceDialog({
                   {gt("Provider", { $context: "wizard step" })}
                 </div>
                 <ProviderOptionGrid
-                  options={featuredDriverOptions}
-                  value={driver}
+                  options={
+                    acpRegistryAllowed
+                      ? [...featuredDriverOptions, DSH_OPTION]
+                      : featuredDriverOptions
+                  }
+                  value={isAcpRegistry && !isDshPreset ? "" : driver}
                   disabled={isPreparingRegistryAgent}
                   onValueChange={selectDriver}
                   aria-labelledby="add-instance-driver-label"
                 />
+                {isDshPreset ? (
+                  <p className="text-xs text-muted-foreground">
+                    {gt(
+                      "This uses DeepSeek Harness on {environment}. If dsh is missing, install it there with {command}, then restart Weave Studio.",
+                      {
+                        environment: environmentLabel,
+                        command: "npm install -g @deepseek-ai/dsh",
+                      },
+                    )}
+                  </p>
+                ) : null}
                 <MultipleAccountsNote environmentId={environmentId} driver={driver} />
               </div>
 
@@ -557,7 +589,7 @@ export function AddProviderInstanceDialog({
                             </div>
                             <Button
                               onClick={() => {
-                                setIsManualAcpConfiguration(false);
+                                setAcpConfiguration(null);
                                 setHasAttemptedSubmit(false);
                               }}
                               size="xs"
@@ -596,7 +628,8 @@ export function AddProviderInstanceDialog({
                             providerInstances={settings.providerInstances}
                             onPrepared={handleAcpPrepared}
                             onManualConfiguration={handleManualAcpConfiguration}
-                            onLocalConfiguration={handleLocalAcpConfiguration}
+                            onLocalConfiguration={() => handleLocalAcpConfiguration()}
+                            onDshConfiguration={() => handleLocalAcpConfiguration("dsh")}
                           />
                           {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
                             <p className="mt-2 text-2xs text-destructive">{acpSelectionError}</p>

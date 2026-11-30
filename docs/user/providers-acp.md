@@ -7,7 +7,8 @@ T3 Code negotiates ACP v2 preview when supported and falls back to ACP v1 automa
 ## Add an agent
 
 - **From the ACP Registry**: Open **Settings → Providers → Add provider → Show more**, search for an agent compatible with your server, click **Add**, and complete sign-in. Registry agents are third-party code—review an agent's source and license before adding it.
-- **Local ACP command**: Under **Show more → Local ACP command**, enter the executable path/name, literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name.
+- **DeepSeek Harness**: In Weave Studio 0.1.1, select **DeepSeek Harness** directly in **Settings → Providers → Add provider**. The preset runs your installed DSH with `--profile acp`. Install and configure DSH on the same computer that runs the project. A registry search for `deep` can return LangChain’s unrelated DeepAgents. [DeepSeek Harness CLI documentation](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md)
+- **Local ACP command**: Under **Show more → Local ACP command**, enter the executable path or name, literal arguments (one per row), and a display name.
 
 ## Installation and updates
 

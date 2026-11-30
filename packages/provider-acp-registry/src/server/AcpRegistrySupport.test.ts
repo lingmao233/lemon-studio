@@ -366,6 +366,62 @@ describe("AcpRegistrySupport", () => {
     ),
   );
 
+  it.effect(
+    "launches the Windows global npm DSH entry without a shell, even with a stale PATH",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cacheDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-dsh-npm-" });
+        const binDir = path.join(cacheDir, "npm");
+        const wrapper = path.join(binDir, "dsh.cmd");
+        const packageRoot = path.join(binDir, "node_modules", "@deepseek-ai", "dsh");
+        const script = path.join(packageRoot, "bin.js");
+        const node = path.join(cacheDir, "Node Runtime", "node.exe");
+        yield* fileSystem.makeDirectory(packageRoot, { recursive: true });
+        yield* fileSystem.writeFileString(
+          path.join(packageRoot, "package.json"),
+          JSON.stringify({
+            name: "@deepseek-ai/dsh",
+            version: "0.2.0",
+            bin: { dsh: "bin.js" },
+          }),
+        );
+        yield* fileSystem.writeFileString(script, "");
+        const catalog = yield* AcpRegistrySupport.makeAcpRegistryCatalog({
+          cacheDir,
+          toolsDir: cacheDir,
+          registryUrl,
+        }).pipe(
+          Effect.provideService(HostProcess.Platform, "win32"),
+          Effect.provideService(SpawnExecutableResolution, (name) =>
+            name === wrapper ? wrapper : name === "node.exe" ? node : undefined,
+          ),
+        );
+        const env = { PATH: "", APPDATA: cacheDir };
+        const args = ["--profile", "acp", " spaced ", "a&b"];
+        for (const commandPath of ["dsh", wrapper]) {
+          const settings = decodeAcpRegistrySettings({
+            source: "local",
+            commandPath,
+            commandArgs: args,
+          });
+          expect(yield* catalog.inspect(settings, env)).toMatchObject({ status: "ready" });
+          expect(yield* catalog.resolve(settings, cacheDir, env)).toMatchObject({
+            spawn: { command: node, args: [script, ...args], cwd: cacheDir, env, shell: false },
+          });
+        }
+        const missing = decodeAcpRegistrySettings({
+          source: "local",
+          commandPath: path.join(cacheDir, "missing", "dsh.cmd"),
+        });
+        expect(yield* catalog.inspect(missing, env)).toMatchObject({ status: "missing_runner" });
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(layerResolver(() => Effect.die("unexpected registry request"))),
+      ),
+  );
+
   it.effect("resolves the local Command Code configurations the HTTP selector matches", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -450,7 +506,7 @@ describe("AcpRegistrySupport", () => {
       yield* fileSystem.chmod(nonExecutable, 0o644);
       for (const commandPath of ["dsh", `${cacheDir}/missing`, cacheDir, nonExecutable]) {
         const localSettings = decodeAcpRegistrySettings({ source: "local", commandPath });
-        expect(yield* resolver.inspect(localSettings, environment)).toEqual({
+        expect(yield* resolver.inspect(localSettings, environment)).toMatchObject({
           status: "missing_runner",
           version: null,
           distribution: "local",
@@ -459,7 +515,10 @@ describe("AcpRegistrySupport", () => {
           yield* resolver.resolve(localSettings, "/workspace", environment).pipe(Effect.flip),
         ).toMatchObject({
           reason: "runner_unavailable",
-          detail: "Local ACP executable is not available on this environment's PATH.",
+          detail:
+            commandPath === "dsh"
+              ? expect.stringContaining("npm install -g @deepseek-ai/dsh")
+              : "Local ACP executable is not available on this environment's PATH.",
         });
       }
     }).pipe(

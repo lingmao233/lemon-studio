@@ -164,10 +164,20 @@ const installationError = (operation: string, detail: string, cause?: unknown) =
 const wrapFailure = (operation: string, detail: string) => (cause: unknown) =>
   isInstallationError(cause) ? cause : installationError(operation, detail, cause);
 
-function isAntigravityCli(...candidates: ReadonlyArray<string>) {
-  return candidates.some((candidate) =>
-    /^(?:agy|antigravity)(?:\.(?:exe|cmd|bat))?$/iu.test(candidate.split(/[\\/]/u).at(-1) ?? ""),
-  );
+function isAntigravityCli(platform: NodeJS.Platform, ...candidates: ReadonlyArray<string>) {
+  const names = candidates.map((candidate) => candidate.split(/[\\/]/u).at(-1) ?? "");
+  if (platform === "win32") {
+    // A GUI executable (even behind an agy symlink) cannot speak ACP over stdio.
+    if (
+      names.some((name) =>
+        /^(?:antigravity(?:[ -]ide)?|agy-ide)(?:\.(?:exe|cmd|bat))?$/iu.test(name),
+      )
+    ) {
+      return false;
+    }
+    return names.some((name) => /^agy(?:\.(?:exe|cmd|bat))?$/iu.test(name));
+  }
+  return names.some((name) => /^(?:agy|antigravity)(?:\.(?:exe|cmd|bat))?$/iu.test(name));
 }
 
 function isRunning(state: ProviderInstallState) {
@@ -571,7 +581,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       return { ...installed, source };
     }
     // Keep launcher symlinks intact: version-manager shims dispatch by their invoked name.
-    if (!isAntigravityCli(candidate, executablePath)) return null;
+    if (!isAntigravityCli(platform, candidate, executablePath)) return null;
     return {
       executablePath: candidate,
       source,
@@ -592,7 +602,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       if (Option.isNone(resolved)) return null;
       const executablePath = resolved.value;
       if (yield* isManagedVersionCandidate(executablePath)) return null;
-      if (isAntigravityCli(candidate, executablePath)) {
+      if (isAntigravityCli(platform, candidate, executablePath)) {
         return {
           executablePath: candidate,
           source,
@@ -615,7 +625,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
   // Resolve per PATH entry so a candidate that is not the CLI falls through to later entries.
   const commandCandidates = Effect.fn("AntigravityInstallation.commandCandidates")(function* (
     command: string,
-    processEnvironment = environment,
+    processEnvironment: NodeJS.ProcessEnv = environment,
   ) {
     if (command.includes("/") || command.includes("\\")) {
       const resolved = yield* commandPath(command, processEnvironment);
@@ -630,6 +640,15 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       if (entry.length === 0) continue;
       const resolved = yield* commandPath(command, { ...processEnvironment, PATH: entry });
       if (resolved !== null) candidates.push(resolved);
+    }
+    // Already-running desktop apps may have the PATH from before the official Windows installer ran.
+    if (platform === "win32" && /^agy(?:\.exe)?$/iu.test(command)) {
+      const localAppData = Object.entries(processEnvironment).findLast(
+        ([key]) => key.toUpperCase() === "LOCALAPPDATA",
+      )?.[1];
+      if (localAppData && path.isAbsolute(localAppData)) {
+        candidates.push(path.join(localAppData, "agy", "bin", "agy.exe"));
+      }
     }
     return candidates;
   });
@@ -646,7 +665,9 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       }
       return yield* installationError(
         "resolve",
-        "The custom Antigravity executable is missing or not executable, or it is not the agy CLI.",
+        platform === "win32"
+          ? "The custom Antigravity CLI is missing or invalid. Select agy.exe from the CLI installation, usually %LOCALAPPDATA%\\agy\\bin\\agy.exe. The desktop app and IDE have separate executables."
+          : "The custom Antigravity executable is missing or not executable, or it is not the agy CLI.",
       );
     }
     if (yield* fs.exists(activePath)) {

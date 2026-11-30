@@ -8,7 +8,7 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.0 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.0/Weave-Studio-0.1.0-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.0)
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.1 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.1/Weave-Studio-0.1.1-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.1)
 2. 从开始菜单打开 **Weave Studio**，应用会在默认浏览器中打开本地界面。首次启动默认使用简体中文。安装包内含 Node.js、npm、Git 和协作画布。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。在命令面板选择 **打开工作流 → 新建协作**，分别指定规划模型和执行模型。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
@@ -37,12 +37,18 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 
 模型请求工具权限时，点当前规划或执行节点里的「打开会话」处理。返回画布后可以继续跟踪同一轮。
 
-| 想使用的客户端     | 在另一台电脑上的配置                                                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex              | 登录 Codex CLI，在 **Settings → Providers** 中启用 Codex 并刷新。Windows 若只有桌面版且找不到 CLI，可安装官方独立 Codex CLI，指定其可执行文件。                         |
-| Claude Code        | 安装并登录 Claude Code，启用 Claude provider，然后在角色下拉框选账号可用的模型。                                                                                        |
-| DeepSeek Harness   | 先配置好 DSH 的凭据和模型，再打开 **Settings → Providers → Add provider → Show more → Local ACP command**。可执行文件填 `dsh`，把 `--profile` 和 `acp` 分两行填入参数。 |
-| Google Antigravity | 在 **Settings → Providers → Antigravity** 安装或选择运行时，在该页面单独登录。两个角色都可选账号返回的模型。                                                            |
+在 **设置 → 智能体提供方 → 添加提供方** 中选择客户端。
+
+![Windows 中文版的提供方列表，包含 DeepSeek Harness 和 Antigravity](docs/user/weave-providers.png)
+
+| 想使用的客户端     | 在另一台电脑上的配置                                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex              | 登录 Codex CLI，在 **Settings → Providers** 中启用 Codex 并刷新。Windows 若只有桌面版且找不到 CLI，可安装官方独立 Codex CLI，指定其可执行文件。     |
+| Claude Code        | 安装并登录 Claude Code，启用 Claude provider，然后在角色下拉框选账号可用的模型。                                                                    |
+| DeepSeek Harness   | 在运行项目的电脑上安装 DSH 并配置模型和凭据。打开 **设置 → 智能体提供方 → 添加提供方**，直接选择 **DeepSeek Harness**。它使用本机 DSH 的 ACP 模式。 |
+| Google Antigravity | 在同一页面选择 **Antigravity**。有 `agy.exe` 时可指定其完整路径；只有桌面 IDE 时，可在提供方设置中安装托管运行时，再按提示登录。                    |
+
+设置完成后，按 **Ctrl+K → 打开工作流 → 新建协作**。点击 **规划与验收** 或 **编码与测试** 卡片中当前显示的模型名称，在弹层中先选提供方，再选模型。例如，左侧选 Claude 的 Opus，右侧选 DeepSeek Harness 返回的模型。
 
 [T3 的 ACP 设置](docs/user/providers-acp.md) · [DSH 的 ACP 启动命令](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md) · [Antigravity 设置](docs/user/providers-antigravity.md)
 

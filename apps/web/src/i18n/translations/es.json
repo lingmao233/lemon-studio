@@ -13058,5 +13058,7 @@
   "b77e2d6f77df3f76": "Verification command",
   "a31e75482caf091b": "Round limit",
   "3a902d7361a3bac3": "This connection cannot start a collaboration.",
-  "a6db2734311c4fb6": "Start collaboration"
+  "a6db2734311c4fb6": "Start collaboration",
+  "1979f422897b69b5": "Use installed DeepSeek Harness (DSH)",
+  "8e1f6438bd547cd7": "This uses DeepSeek Harness on {environment}. If dsh is missing, install it there with {command}, then restart Weave Studio."
 }

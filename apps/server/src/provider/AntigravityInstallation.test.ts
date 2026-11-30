@@ -957,6 +957,46 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
       }),
   );
 
+  it.effect("finds the official Windows CLI with a stale PATH and rejects the GUI executable", () =>
+    Effect.gen(function* () {
+      const { installation, fs, path, baseDir } = yield* makeHarness({ platform: "win32" });
+      const localAppData = path.join(baseDir, "Local AppData");
+      const cliDirectory = path.join(localAppData, "agy", "bin");
+      const cliPath = path.join(cliDirectory, "agy.exe");
+      const guiPath = path.join(localAppData, "Antigravity.exe");
+      const env = { LocalAppData: localAppData, Path: "" };
+      yield* fs.makeDirectory(cliDirectory, { recursive: true });
+      yield* fs.writeFileString(guiPath, "desktop app");
+      expect(yield* installation.resolve(guiPath, env).pipe(Effect.flip)).toMatchObject({
+        operation: "resolve",
+      });
+      expect(yield* installation.resolve(undefined, env).pipe(Effect.flip)).toMatchObject({
+        operation: "resolve",
+      });
+
+      yield* fs.writeFileString(cliPath, "CLI");
+      expect(yield* installation.resolve(undefined, env)).toMatchObject({
+        source: "path",
+        executablePath: cliPath,
+      });
+      expect(yield* installation.resolve("agy", env)).toMatchObject({
+        source: "override",
+        executablePath: cliPath,
+      });
+      const pathCli = path.join(baseDir, "agy.exe");
+      yield* fs.writeFileString(pathCli, "preferred CLI");
+      expect(
+        (yield* installation.resolve(undefined, {
+          ...env,
+          Path: baseDir,
+        })).executablePath.toLowerCase(),
+      ).toBe(pathCli.toLowerCase());
+      expect(yield* installation.resolve(guiPath, env).pipe(Effect.flip)).toMatchObject({
+        operation: "resolve",
+      });
+    }),
+  );
+
   // The mocked Linux PATH walk needs POSIX paths; Windows temp paths contain colons.
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "accepts only the agy CLI as a custom or PATH executable",

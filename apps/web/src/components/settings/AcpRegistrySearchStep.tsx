@@ -138,6 +138,7 @@ interface AcpRegistrySearchStepProps {
   readonly onPrepared: (agent: AcpRegistrySearchAgent) => void;
   readonly onManualConfiguration: () => void;
   readonly onLocalConfiguration?: () => void;
+  readonly onDshConfiguration?: () => void;
 }
 
 export function AcpRegistrySearchStep({
@@ -147,6 +148,7 @@ export function AcpRegistrySearchStep({
   onPrepared,
   onManualConfiguration,
   onLocalConfiguration,
+  onDshConfiguration,
 }: AcpRegistrySearchStepProps) {
   const gt = useGT();
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
@@ -166,6 +168,7 @@ export function AcpRegistrySearchStep({
   const isInitialSearch = search.isPending && results === null;
   const isRefreshing = search.isPending && results !== null;
   const resultCount = results?.length ?? 0;
+  const compactQuery = query.toLowerCase().replace(/[\s_-]+/gu, "");
 
   return (
     <section className="grid gap-3" aria-labelledby="acp-registry-search-heading">
@@ -236,6 +239,18 @@ export function AcpRegistrySearchStep({
                 )
               : ""}
       </div>
+
+      {onDshConfiguration && compactQuery && "deepseekharness(dsh)".includes(compactQuery) ? (
+        <Button
+          className="justify-self-start"
+          disabled={!canManageProviders || preparingId !== null}
+          onClick={onDshConfiguration}
+          size="sm"
+          variant="outline"
+        >
+          {gt("Use installed DeepSeek Harness (DSH)")}
+        </Button>
+      ) : null}
 
       {search.error || prepareError ? (
         <Alert variant="error" role="status" aria-live="polite">

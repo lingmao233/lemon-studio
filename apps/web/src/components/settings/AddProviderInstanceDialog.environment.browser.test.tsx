@@ -210,6 +210,26 @@ describe("AddProviderInstanceDialog environment routing", () => {
     });
   });
 
+  it("adds the featured DSH preset without configuring a registry agent or command", async () => {
+    setup();
+    await using _screen = await render(dialog());
+    await act(async () => radio("DeepSeek Harness (DSH)")!.click());
+    expect(document.body.textContent).toContain("npm install -g @deepseek-ai/dsh");
+    expect(document.body.textContent).not.toContain("Use Kilo Code");
+    await click("Next");
+    await click("Add instance");
+    expect(settingsHooks.mutate).toHaveBeenCalledWith({
+      operation: "create",
+      instanceId: "acpRegistry_deepseek_harness_dsh",
+      instance: {
+        driver: "acpRegistry",
+        enabled: true,
+        displayName: "DeepSeek Harness (DSH)",
+        config: { source: "local", commandPath: "dsh", commandArgs: ["--profile", "acp"] },
+      },
+    });
+  });
+
   it("awaits an atomic create before closing and retains prepared ACP metadata", async () => {
     setup();
     const mutation = deferred<{ readonly _tag: "Success"; readonly value: unknown }>();

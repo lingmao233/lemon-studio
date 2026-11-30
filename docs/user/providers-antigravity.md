@@ -4,13 +4,25 @@ T3 Code runs Google's official Antigravity ACP agent on your selected environmen
 
 ## Set up Antigravity
 
-1. Open **Settings → Providers** (web or desktop), choose your environment, and enable **Antigravity**.
+1. Open **Settings → Providers** (web or desktop) and choose your environment. If **Antigravity** is already listed, enable it. Otherwise select **Add provider → Antigravity → Next → Next → Add instance**.
 2. Install the managed runtime (requires 1.25+ GiB free disk space; supports macOS Apple Silicon/Intel, Linux x64/ARM64 glibc/musl, and Windows x64/ARM64).
 3. Click **Sign in** and complete browser sign-in. Wait for T3 Code to confirm access and load models. (Once installed, you can also sign in from mobile.)
 
 - **Remote sign-in**: Paste the temporary code (or full URL) from Google's completion page into T3 Code's code field.
-- **Manual binary**: Install [Antigravity CLI](https://antigravity.google/docs/getting-started) and set **Binary path** to `agy`. Leave blank to use the managed runtime (or `PATH`).
+- Set **Binary path** to the full path of your CLI to use a specific installation. With the field empty, Weave Studio checks its managed runtime, then `agy` on the selected environment's `PATH`. On Windows it also checks the official installer location, `%LOCALAPPDATA%\agy\bin\agy.exe`. [Google's CLI installation guide](https://antigravity.google/docs/getting-started?tab=cli)
 - **Updates**: Click **Update Antigravity** in provider settings. T3 Code requires Antigravity **1.5.1+** (1.5.12+ recommended); running threads finish on their original runtime.
+
+### Windows 上已装反重力，怎么选作执行智能体？
+
+Weave Studio 通过 Antigravity CLI 的 `agy acp` 启动智能体。如果只装了桌面应用或 IDE，打开 **设置 → 智能体提供方**。列表里没有 Antigravity 时，点 **添加提供方 → Antigravity → 下一步 → 下一步 → 添加实例**。选中 Antigravity，在 **运行环境** 中点 **安装 Antigravity**。已有 CLI 的用户可以保留二进制路径为空，也可以粘贴 `agy.exe` 的完整路径来指定版本。[Google 的 ACP 说明](https://antigravity.google/docs/cli/acp)
+
+在运行工作流的 Windows 电脑上，以下 PowerShell 命令可以检查官方安装位置及 ACP 支持。
+
+```powershell
+& "$env:LOCALAPPDATA\agy\bin\agy.exe" acp --help
+```
+
+在提供方设置中完成登录并刷新状态。打开 **工作流 → 新建协作**，点 **编码与测试** 下的模型按钮，选择 **Antigravity** 及其模型。它的账号和模型由当前环境提供。
 
 ### Sign-in methods
 

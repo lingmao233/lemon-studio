@@ -13077,5 +13077,7 @@
   "b77e2d6f77df3f76": "验收测试命令",
   "a31e75482caf091b": "最多轮数",
   "3a902d7361a3bac3": "当前连接没有启动协作任务的权限。",
-  "a6db2734311c4fb6": "开始协作"
+  "a6db2734311c4fb6": "开始协作",
+  "1979f422897b69b5": "使用已安装的 DeepSeek Harness（DSH）",
+  "8e1f6438bd547cd7": "将在 {environment} 上运行 DeepSeek Harness。如果尚未安装 dsh，请在该环境中运行 {command}，再重启 Weave Studio。"
 }

@@ -67,9 +67,11 @@ const gemini: AcpRegistrySearchAgent = {
 function Step({
   configured = false,
   onPrepared = vi.fn(),
+  onDshConfiguration = vi.fn(),
 }: {
   readonly configured?: boolean;
   readonly onPrepared?: (agent: AcpRegistrySearchAgent) => void;
+  readonly onDshConfiguration?: () => void;
 }) {
   const registry = useAcpRegistrySearch(environmentId, true);
   return (
@@ -87,10 +89,26 @@ function Step({
           : {}
       }
       onPrepared={onPrepared}
+      onDshConfiguration={onDshConfiguration}
       onManualConfiguration={vi.fn()}
     />
   );
 }
+
+it("offers installed DSH by name even when the registry is empty", async () => {
+  setup();
+  state.result = { agents: [] };
+  const choose = vi.fn();
+  await using _screen = await render(<Step onDshConfiguration={choose} />);
+  const search = page.getByRole("searchbox", { name: "Search ACP Registry" });
+  const dsh = page.getByRole("button", { name: "Use installed DeepSeek Harness (DSH)" });
+  for (const query of ["deep", "deepseekharness", "DSH"]) {
+    await userEvent.fill(search, query);
+    await dsh.click();
+  }
+  expect(choose).toHaveBeenCalledTimes(3);
+  expect(state.prepare).not.toHaveBeenCalled();
+});
 
 function setup() {
   state.canManage = true;
