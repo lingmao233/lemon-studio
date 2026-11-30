@@ -358,7 +358,18 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   return (
     <Popover
       open={isMenuOpen}
-      onOpenChange={(open) => {
+      onOpenChange={(open, details) => {
+        // Embla stops the click at the end of a drag. Base UI can see it on the next
+        // card click, after its composed path has cleared. Its target is still inside.
+        if (
+          props.providerCards &&
+          details.reason === "outside-press" &&
+          details.event.target instanceof Node &&
+          popupRef.current?.contains(details.event.target)
+        ) {
+          details.cancel();
+          return;
+        }
         if (props.disabled) {
           setIsMenuOpen(false);
           return;

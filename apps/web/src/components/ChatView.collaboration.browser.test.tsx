@@ -71,6 +71,7 @@ it("starts collaboration from empty chats and drafts, keeping existing conversat
   await expect.element(planner).toBeVisible();
   await goal.fill("Keep my empty-chat draft");
   await worker.click();
+  await page.getByRole("button", { name: "Codex", exact: true }).click();
   await page.getByRole("option", { name: /GPT-5\.5/ }).click();
   await page.getByRole("button", { name: "Single-model chat" }).click();
   await expect
@@ -87,6 +88,7 @@ it("starts collaboration from empty chats and drafts, keeping existing conversat
   await expect.element(goal).toHaveValue("");
   await goal.fill("Test the selected project");
   await worker.click();
+  await page.getByRole("button", { name: "Codex", exact: true }).click();
   await page.getByRole("option", { name: /GPT-5\.5/ }).click();
   await page.getByRole("button", { name: "Start collaboration" }).click();
   await vi.waitFor(() =>
