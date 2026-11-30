@@ -167,6 +167,16 @@ vi.mock(import("../../state/server"), async (original) => {
     },
   };
 });
+vi.mock(import("../../state/session"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useEnvironmentScope: (id, scope) => {
+      const allowed = actual.useEnvironmentScope(id, scope);
+      return scope === "providers:manage" || allowed;
+    },
+  };
+});
 
 type Options = Partial<ComponentProps<typeof WeaveChatComposer>>;
 function Draft(props: Options) {
@@ -189,6 +199,27 @@ function reset() {
 }
 
 describe("New chat collaboration", () => {
+  it("opens the custom service editor from either role without changing the other role", async () => {
+    reset();
+    await using screen = await render(<Draft initialProjectId="project" initialPlanner={prior} />);
+    for (const name of ["Planning model", "Execution model"]) {
+      await screen.getByRole("button", { name, exact: true }).click();
+      await page.getByRole("button", { name: "Add custom model service", exact: true }).click();
+      await expect
+        .element(page.getByRole("dialog", { name: "Add custom model service" }))
+        .toBeVisible();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect
+        .element(page.getByRole("dialog", { name: "Add custom model service" }))
+        .not.toBeInTheDocument();
+    }
+    await expect
+      .element(screen.getByRole("button", { name: "Planning model", exact: true }))
+      .toHaveTextContent("Planning model A");
+    await expect
+      .element(screen.getByRole("button", { name: "Execution model", exact: true }))
+      .toHaveTextContent("Builder default");
+  });
   it("keeps both effort controls and the send button separate in a 320px composer", async () => {
     reset();
     await using screen = await render(

@@ -31,7 +31,7 @@ import { AcpRegistryAdapterV2Driver, type AcpRegistryAdapterV2DriverEnv } from "
 import { makeAcpRegistryTextGeneration } from "./textGeneration.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
+import { acpRegistryInstanceEnvironment } from "./gatewayEnvironment.ts";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
@@ -661,8 +661,8 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       continuationKey: continuationIdentity.continuationKey,
     };
     const effectiveConfig = { ...config, enabled } satisfies AcpRegistrySettings;
-    const processEnvironment = yield* mergeProviderInstanceEnvironment(
-      environment,
+    const processEnvironment = yield* acpRegistryInstanceEnvironment(
+      { config: effectiveConfig, environment, instanceId },
       hostEnvironment,
     );
     const orchestrationAdapter = yield* AcpRegistryAdapterV2Driver.create({

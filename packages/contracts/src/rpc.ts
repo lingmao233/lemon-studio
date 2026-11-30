@@ -85,6 +85,8 @@ import {
   AcpRegistrySearchResult,
   AcpRegistrySetProviderInput,
   AcpRegistrySetProviderResult,
+  WeaveGatewayCatalogError,
+  WeaveGatewayCatalogInput,
 } from "./acpRegistry.ts";
 import { ExternalLauncherError, LaunchEditorInput } from "./editor.ts";
 import {
@@ -620,6 +622,7 @@ export const WS_METHODS = {
   serverDiscoverSourceControl: "server.discoverSourceControl",
   serverCheckSecretSource: "server.checkSecretSource",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
+  serverListWeaveGatewayModels: "server.listWeaveGatewayModels",
   serverPrepareAcpRegistryAgent: "server.prepareAcpRegistryAgent",
   serverUninstallAcpRegistryManagedBinary: "server.uninstallAcpRegistryManagedBinary",
   serverAcceptAcpRegistryUrlAuth: "server.acceptAcpRegistryUrlAuth",
@@ -1068,6 +1071,12 @@ const WsServerSearchAcpRegistryRpc = Rpc.make(WS_METHODS.serverSearchAcpRegistry
   payload: AcpRegistrySearchInput,
   success: AcpRegistrySearchResult,
   error: Schema.Union([AcpRegistryOperationError, EnvironmentAuthorizationError]),
+});
+
+const WsServerListWeaveGatewayModelsRpc = Rpc.make(WS_METHODS.serverListWeaveGatewayModels, {
+  payload: WeaveGatewayCatalogInput,
+  success: Schema.Struct({ models: Schema.Array(Schema.String) }),
+  error: Schema.Union([WeaveGatewayCatalogError, EnvironmentAuthorizationError]),
 });
 
 const WsServerPrepareAcpRegistryAgentRpc = Rpc.make(WS_METHODS.serverPrepareAcpRegistryAgent, {
@@ -2564,6 +2573,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerDiscoverSourceControlRpc,
   WsServerCheckSecretSourceRpc,
   WsServerSearchAcpRegistryRpc,
+  WsServerListWeaveGatewayModelsRpc,
   WsServerPrepareAcpRegistryAgentRpc,
   WsServerUninstallAcpRegistryManagedBinaryRpc,
   WsServerAcceptAcpRegistryUrlAuthRpc,

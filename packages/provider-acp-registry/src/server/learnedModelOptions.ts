@@ -75,6 +75,7 @@ export const makeAcpRegistryLearnedModelOptionsStore = Effect.fn(
     agentId: input.settings.agentId,
     commandPath: input.settings.commandPath,
     commandArgs: input.settings.commandArgs,
+    ...(input.settings.gateway ? { gateway: input.settings.gateway } : {}),
     distribution: input.settings.distribution,
   });
   const saved = yield* fs.readFileString(filePath).pipe(

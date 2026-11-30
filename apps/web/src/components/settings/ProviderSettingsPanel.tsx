@@ -96,6 +96,11 @@ import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
+import {
+  CustomModelServiceDialog,
+  useCanManageCustomModelServices,
+} from "./CustomModelServiceDialog";
+import { readGateway } from "./customModelService";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
@@ -610,6 +615,10 @@ export function EnvironmentProviderSettings({
   });
   const [isRefreshingProviders, setIsRefreshingProviders] = useState(false);
   const [isAddInstanceDialogOpen, setIsAddInstanceDialogOpen] = useState(false);
+  const [gatewayEditor, setGatewayEditor] = useState<{ instanceId?: ProviderInstanceId } | null>(
+    null,
+  );
+  const canManageGateways = useCanManageCustomModelServices(environmentId);
   const [selectedInstanceId, setSelectedInstanceId] = useState<ProviderInstanceId | null>(
     targetInstanceId ?? null,
   );
@@ -1123,6 +1132,17 @@ export function EnvironmentProviderSettings({
                     <T>Add provider</T>
                   </button>
                 ) : null}
+                {canManageGateways && !readOnly && (
+                  <Button
+                    type="button"
+                    variant="ghost-muted"
+                    className="w-full justify-start"
+                    onClick={() => setGatewayEditor({})}
+                  >
+                    <PlusIcon />
+                    <T>Add custom model service</T>
+                  </Button>
+                )}
               </div>
             </ScrollArea>
           </div>
@@ -1132,6 +1152,17 @@ export function EnvironmentProviderSettings({
               <ScrollArea scrollFade chainVerticalScroll className="@min-[48rem]/providers:h-full">
                 {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
                 <div className="space-y-6 py-4">
+                  {canManageGateways && !readOnly && readGateway(selectedRow.explicitInstance) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="ms-4"
+                      onClick={() => setGatewayEditor({ instanceId: selectedRow.instanceId })}
+                    >
+                      <T>Edit custom model service</T>
+                    </Button>
+                  )}
                   {renderProviderInstance(selectedRow, "editor")}
                 </div>
               </ScrollArea>
@@ -1249,6 +1280,14 @@ export function EnvironmentProviderSettings({
           onCreated={setSelectedInstanceId}
         />
       ) : null}
+      {gatewayEditor && canManageGateways && !readOnly && (
+        <CustomModelServiceDialog
+          environmentId={environmentId}
+          {...gatewayEditor}
+          onClose={() => setGatewayEditor(null)}
+          onSaved={setSelectedInstanceId}
+        />
+      )}
     </>
   );
 }

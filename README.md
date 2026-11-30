@@ -8,13 +8,22 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.6 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.6/Weave-Studio-0.1.6-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.6)
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.7 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.7/Weave-Studio-0.1.7-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.7)
 2. 从开始菜单打开 **Weave Studio**，或双击安装目录下的 `WeaveStudio.exe`。协作画布会在自己的桌面窗口中打开，首次默认使用简体中文。安装包内含 Node.js、npm 和 Git。桌面窗口使用 Microsoft WebView2，缺少该组件的电脑首次启动时需要联网安装。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。打开该项目的新会话，在输入框填写目标，分别选择 **决策模型** 和 **执行模型**，发送后即可在画布查看进度。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
 关闭窗口后，协作任务会继续运行。再次双击 Weave Studio 或从通知区域选择 **打开协作画布** 即可返回。等当前任务结束后，选择 **退出 Weave Studio** 即可关闭本地服务。项目、运行记录和提供方设置沿用原有数据目录 `%LOCALAPPDATA%\WeaveStudio\data`。安装程序按当前 Windows 用户安装。
 
 如果旧版安装器在写入 `LICENSE.txt` 时弹出“中止 / 重试 / 忽略”，请选择 **中止**。首次安装可在“选择安装位置”页使用当前账户可写的新空目录。默认位置是 `%LOCALAPPDATA%\Programs\Weave Studio`。覆盖升级请先从通知区域退出 Weave Studio，关闭占用旧安装文件的程序，再重新运行安装包。
+
+## 使用自己的网关和模型
+
+1. 在运行智能体的电脑上安装 DeepSeek Harness 桌面版或 CLI。在 Weave 的 **设置 → 智能体提供方** 中点 **添加自定义模型服务**。新会话的决策模型和执行模型菜单里也有这个入口。
+2. 为服务起一个容易认出的名字，例如 `ds`。填入网关给你的 **API 地址**（通常以 `/v1` 结尾），选择 **OpenAI Responses** 或 **OpenAI Chat Completions**。需要鉴权就填这个网关的 API 密钥，允许免密的网关可以留空。
+3. 点 **获取可用模型**，从 **发现的模型** 中逐个添加；网关没有提供模型列表时，点 **添加模型** 手填完整模型 ID，例如 `deepseek-flash` 或 `deepseek-pro`。显示名称可以自定。如果网关支持设置思考强度，勾选它为该模型支持的档位。
+4. 点 **保存**，在新会话的 **决策模型** 和 **执行模型** 中分别选服务、模型和思考强度。不同服务可以使用相同的模型 ID。以后可在智能体提供方设置中选择该服务，再点 **编辑自定义模型服务**。
+
+Weave 会为每个服务单独保存配置，通过 DeepSeek Harness 发送请求。你也可以继续使用已经在 DeepSeek Harness 桌面端配置好的模型。
 
 ## 从源码启动（Windows）
 

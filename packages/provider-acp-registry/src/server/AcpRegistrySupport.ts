@@ -2311,6 +2311,15 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
   // A cached index can pin a version whose archive was since removed upstream.
   const resolve: AcpRegistryCatalog["Service"]["resolve"] = Effect.fn("AcpRegistryCatalog.resolve")(
     function* (settings, cwd, environment) {
+      if (
+        settings.gateway &&
+        (settings.source !== "local" || !isDshCommand(settings.commandPath))
+      ) {
+        return yield* new AcpRegistryError({
+          reason: "provider_configuration_failed",
+          detail: "A custom model gateway requires a local DeepSeek Harness executable.",
+        });
+      }
       if (settings.source === "local") {
         const executable = settings.commandPath.trim();
         if (!executable) {
@@ -2336,6 +2345,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
           args: settings.commandArgs,
           env: launch.env,
           cwd,
+          gateway: settings.gateway,
         }).pipe(
           Effect.mapError(
             (cause) =>

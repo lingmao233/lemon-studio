@@ -5,6 +5,11 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { isAlias, isMap, isSeq, parseDocument, visit } from "yaml";
 import { isDshCommand } from "./windowsDsh.ts";
+import {
+  WEAVE_GATEWAY_API_KEY,
+  WEAVE_GATEWAY_ROUTE,
+  type WeaveGatewaySettings,
+} from "../settings.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const adapters = new Set(["llm-pi-ai", "llm-deepseek"]);
@@ -196,6 +201,15 @@ export const makeDshModelProfile = Effect.fn("DshModelProfile.make")(function* (
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const defaultHome = yield* HostProcess.HomeDirectory;
+  const overlayArgs = Effect.fn("DshModelProfile.overlayArgs")(function* (
+    args: ReadonlyArray<string>,
+    rows: ReadonlyArray<unknown>,
+  ) {
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "weave-dsh-models-" });
+    const overlay = path.join(directory, "models.json");
+    yield* fs.writeFileString(overlay, yield* encodeJson(rows), { flag: "wx", mode: 0o600 });
+    return [...args, "--patch", overlay];
+  });
   const read = Effect.fn("DshModelProfile.read")(function* (file: string, native: boolean) {
     const stat = yield* fs.stat(file).pipe(Effect.result);
     if (stat._tag === "Failure") {
@@ -219,6 +233,7 @@ export const makeDshModelProfile = Effect.fn("DshModelProfile.make")(function* (
     readonly args: ReadonlyArray<string>;
     readonly env: NodeJS.ProcessEnv;
     readonly cwd: string;
+    readonly gateway?: WeaveGatewaySettings | undefined;
   }) {
     const args = input.args;
     if (
@@ -227,8 +242,46 @@ export const makeDshModelProfile = Effect.fn("DshModelProfile.make")(function* (
         (args.length === 2 && args[0] === "--profile" && args[1] === "acp") ||
         (args.length === 1 && (args[0] === "acp" || args[0] === "--profile=acp"))
       )
-    )
+    ) {
+      if (input.gateway)
+        return yield* new DshModelProfileError({
+          detail: "A custom model gateway requires DeepSeek Harness with the ACP profile.",
+        });
       return args;
+    }
+    if (input.gateway) {
+      const { api, baseUrl, models } = input.gateway;
+      return yield* overlayArgs(args, [
+        { id: "llm-deepseek", disabled: true },
+        {
+          id: "llm-pi-ai",
+          config: {
+            providers: {
+              [WEAVE_GATEWAY_ROUTE]: {
+                api,
+                baseURL: baseUrl,
+                apiKeyEnv: WEAVE_GATEWAY_API_KEY,
+                models: models.map(({ id, name, reasoningLevels }) => ({
+                  id,
+                  name: name ?? id,
+                  ...(reasoningLevels?.length
+                    ? {
+                        reasoningEfforts: Object.fromEntries(
+                          reasoningLevels.map((level) => [level, level]),
+                        ),
+                        ...(api === "openai-completions"
+                          ? { compat: { supportsReasoningEffort: true, thinkingFormat: "openai" } }
+                          : {}),
+                      }
+                    : {}),
+                })),
+              },
+            },
+          },
+        },
+        { id: "acp", config: { provider: WEAVE_GATEWAY_ROUTE, model: models[0].id } },
+      ]);
+    }
     const osHome = (platform === "win32" ? input.env.USERPROFILE : input.env.HOME) || defaultHome;
     const configuredHome = input.env.DSH_HOME?.trim();
     const home = configuredHome
@@ -255,10 +308,7 @@ export const makeDshModelProfile = Effect.fn("DshModelProfile.make")(function* (
         catch: () => new DshModelProfileError({ detail: unsupported }),
       });
       if (!rows.length) continue;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "weave-dsh-models-" });
-      const overlay = path.join(directory, "models.json");
-      yield* fs.writeFileString(overlay, yield* encodeJson(rows), { flag: "wx", mode: 0o600 });
-      return [...args, "--patch", overlay];
+      return yield* overlayArgs(args, rows);
     }
     return args;
   });

@@ -5,6 +5,29 @@ import { ProjectId, ThreadId, TrimmedNonEmptyString, TrimmedString } from "./bas
 import { ProviderOptionDescriptor } from "./model.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
+export const WeaveGatewayCatalogInput = Schema.Struct({
+  baseUrl: TrimmedNonEmptyString.check(Schema.isMaxLength(2048)),
+  apiKey: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(16384))),
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+});
+export type WeaveGatewayCatalogInput = typeof WeaveGatewayCatalogInput.Type;
+
+export class WeaveGatewayCatalogError extends Schema.TaggedError<
+  WeaveGatewayCatalogError,
+  {
+    readonly brand: unique symbol;
+  }
+>()("WeaveGatewayCatalogError", {
+  reason: Schema.Literals([
+    "invalid_url",
+    "saved_key_mismatch",
+    "key_unavailable",
+    "catalog_failed",
+  ]),
+  message: Schema.String,
+  status: Schema.optionalKey(Schema.Int),
+}) {}
+
 const AcpRegistryAgentId = TrimmedNonEmptyString.check(
   Schema.isMaxLength(128),
   Schema.isPattern(/^[a-z0-9][a-z0-9._-]*$/),

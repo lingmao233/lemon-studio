@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import type { WeaveGatewaySettings } from "../settings.ts";
 import { makeDshModelProfile } from "./dshModelProfile.ts";
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
@@ -18,10 +19,10 @@ const fixture = Effect.gen(function* () {
     yield* fs.makeDirectory(directory, { recursive: true });
     yield* fs.writeFileString(path.join(directory, "cordis.patch.yml"), patch);
   });
-  const run = (command: string, args = defaultArgs) =>
-    resolve({ command, configured: command, args, cwd: home, env: { DSH_HOME: home } });
-  const rows = Effect.fn(function* (command: string) {
-    const args = yield* run(command);
+  const run = (command: string, args = defaultArgs, gateway?: WeaveGatewaySettings) =>
+    resolve({ command, configured: command, args, cwd: home, env: { DSH_HOME: home }, gateway });
+  const rows = Effect.fn(function* (command: string, gateway?: WeaveGatewaySettings) {
+    const args = yield* run(command, defaultArgs, gateway);
     expect(args.slice(0, -1)).toEqual([...defaultArgs, "--patch"]);
     return yield* fs.readFileString(args.at(-1)!).pipe(Effect.flatMap(decode));
   });
@@ -48,6 +49,51 @@ const route = (id: string) => `- id: llm-pi-ai
   config: { command: !!js this_is_an_unrelated_expression }
 `;
 it.layer(NodeServices.layer)("DSH saved model profiles", (it) => {
+  it.effect.each(["openai-responses", "openai-completions"] as const)(
+    "creates a dedicated %s route with the selected model IDs and reasoning levels",
+    (api) =>
+      Effect.gen(function* () {
+        const { rows, save, run } = yield* fixture;
+        yield* save("acp", route("existing-user-model"));
+        const gateway: WeaveGatewaySettings = {
+          baseUrl: "http://127.0.0.1:8080/v1",
+          api,
+          models: [
+            { id: "deepseek-flash", name: "Flash" },
+            { id: "deepseek-pro", reasoningLevels: ["low", "high"] },
+          ],
+        };
+        expect(yield* rows("DeepSeek Harness.exe", gateway)).toEqual([
+          { id: "llm-deepseek", disabled: true },
+          {
+            id: "llm-pi-ai",
+            config: {
+              providers: {
+                "weave-gateway": {
+                  api,
+                  baseURL: gateway.baseUrl,
+                  apiKeyEnv: "WEAVE_GATEWAY_API_KEY",
+                  models: [
+                    { id: "deepseek-flash", name: "Flash" },
+                    {
+                      id: "deepseek-pro",
+                      name: "deepseek-pro",
+                      reasoningEfforts: { low: "low", high: "high" },
+                      ...(api === "openai-completions"
+                        ? { compat: { supportsReasoningEffort: true, thinkingFormat: "openai" } }
+                        : {}),
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          { id: "acp", config: { provider: "weave-gateway", model: "deepseek-flash" } },
+        ]);
+        // The user's native profile is still present and takes precedence on an ordinary DSH launch.
+        expect(yield* run("dsh")).toEqual(defaultArgs);
+      }),
+  );
   it.effect("preserves the Responses route and the effort levels each desktop model declares", () =>
     Effect.gen(function* () {
       const { save, rows } = yield* fixture;

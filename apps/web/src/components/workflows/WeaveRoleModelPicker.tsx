@@ -17,6 +17,10 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ComposerEffortColumn } from "../chat/ComposerModelEffort";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
+import {
+  CustomModelServiceDialog,
+  useCanManageCustomModelServices,
+} from "../settings/CustomModelServiceDialog";
 import { Button } from "../ui/button";
 
 export function resolveWeaveRoleModel(
@@ -56,6 +60,7 @@ export function resolveWeaveRoleModel(
 }
 
 const levelLabels: Readonly<Record<string, string>> = {
+  Minimal: msg("Minimal", { $context: "reasoning level" }),
   Low: msg("Low", { $context: "reasoning level" }),
   Medium: msg("Medium", { $context: "reasoning level" }),
   High: msg("High", { $context: "reasoning level" }),
@@ -86,6 +91,8 @@ export function WeaveRoleModelPicker({
   const gt = useGT();
   const messages = useMessages();
   const [open, setOpen] = useState(false);
+  const [addingGateway, setAddingGateway] = useState(false);
+  const canManageGateways = useCanManageCustomModelServices(picker.environmentId);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useAtomCommand(serverEnvironment.refreshProviders, {
     label: "refresh provider models",
@@ -94,8 +101,35 @@ export function WeaveRoleModelPicker({
   const instanceId =
     selection?.instanceId ??
     picker.instanceEntries.find((candidate) => candidate.enabled)?.instanceId;
+  const openGateway = canManageGateways && picker.environmentId && (
+    <Button
+      type="button"
+      size="xs"
+      variant="ghost-muted"
+      disabled={picker.disabled}
+      onClick={() => {
+        setOpen(false);
+        setAddingGateway(true);
+      }}
+    >
+      {gt("Add custom model service")}
+    </Button>
+  );
+  const gatewayDialog = addingGateway && canManageGateways && picker.environmentId && (
+    <CustomModelServiceDialog
+      environmentId={picker.environmentId}
+      onClose={() => setAddingGateway(false)}
+      onSaved={(id, firstModel) => onChange(createModelSelection(id, firstModel))}
+    />
+  );
   if (!instanceId)
-    return <span className="text-xs text-muted-foreground">{gt("No providers available")}</span>;
+    return (
+      <>
+        <span className="text-xs text-muted-foreground">{gt("No providers available")}</span>
+        {openGateway}
+        {gatewayDialog}
+      </>
+    );
   const label = gt("Reasoning effort");
   const isDsh =
     entry?.driverKind === "acpRegistry" &&
@@ -157,6 +191,9 @@ export function WeaveRoleModelPicker({
         isComposerOwned={false}
         open={open}
         onOpenChange={setOpen}
+        footer={
+          openGateway ? <div className="border-t border-border p-1">{openGateway}</div> : undefined
+        }
         onInstanceModelChange={(nextId, nextModel) =>
           onChange(pickModelSelection(selection, nextId, nextModel))
         }
@@ -170,9 +207,15 @@ export function WeaveRoleModelPicker({
                 <p>{gt("This model does not report any reasoning levels.")}</p>
                 {Boolean(isDsh) && (
                   <p>
-                    {gt(
-                      "In DeepSeek Harness, open Settings → Models, expand this model and configure its reasoning levels. Then refresh the provider in Weave.",
-                    )}
+                    {providerConfig &&
+                    typeof providerConfig === "object" &&
+                    "gateway" in providerConfig
+                      ? gt(
+                          "Open Settings → Agent providers → Edit custom model service to configure reasoning levels for this model.",
+                        )
+                      : gt(
+                          "In DeepSeek Harness, open Settings → Models, expand this model and configure its reasoning levels. Then refresh the provider in Weave.",
+                        )}
                   </p>
                 )}
                 {picker.environmentId && (
@@ -216,6 +259,7 @@ export function WeaveRoleModelPicker({
           </>
         }
       />
+      {gatewayDialog}
       {selection && (
         <Button
           type="button"

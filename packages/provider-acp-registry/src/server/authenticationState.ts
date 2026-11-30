@@ -44,6 +44,7 @@ export const makeAcpRegistryAuthenticationState = Effect.fn("makeAcpRegistryAuth
       commandPath: input.settings.commandPath,
       distribution: input.settings.distribution,
       authMethodId: input.settings.authMethodId,
+      ...(input.settings.gateway ? { baseUrl: input.settings.gateway.baseUrl } : {}),
       environment: [...input.environment].toSorted((a, b) => a.name.localeCompare(b.name)),
       profiles: [
         "HOME",
