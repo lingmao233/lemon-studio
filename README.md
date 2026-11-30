@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 
 ## 复现「失败 → 返工 → 通过」
 
-本机已用 Codex 的 `gpt-6.2-sol` 规划、`gpt-6-luna` 执行跑过这个例子。第一轮断言期望 0，实际得到 -1，测试退出码为 1。规划端据此派回修复。第二轮三项测试全部通过，退出码为 0，随后规划端验收。[查看两轮派工、测试输出和代码差异](scripts/weave-e2e/acceptance.json)。
+上方截图来自 Windows 中文安装版的真实运行。Codex 的 `gpt-6.2-sol` 负责规划，`gpt-6-luna` 负责执行。第一轮断言期望 0，实际得到 -1，测试退出码为 1。规划端据此派回修复。第二轮三项测试全部通过，退出码为 0，随后规划端验收。[查看安装版的两轮中文派工、测试输出和代码差异](scripts/weave-e2e/acceptance.windows-zh.json)。
 
 在仓库根目录运行下面的命令。它会创建新的临时测试仓库，内含一个百分比函数和两项基线测试。它拒绝覆盖已有目录。
 
