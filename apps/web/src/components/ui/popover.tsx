@@ -21,6 +21,7 @@ const popoverPopupWidthClassName = {
   sm: "w-64",
   md: "w-80",
   lg: "w-96",
+  "provider-cards": "w-[min(42rem,calc(100vw-2rem),var(--available-width,100vw))]",
 } as const;
 
 const popoverViewportPaddingClassName = {

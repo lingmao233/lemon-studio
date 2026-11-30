@@ -1,7 +1,7 @@
 # Build on x64 Windows with the repository's pinned Node, pnpm and workspace dependencies.
 [CmdletBinding()]
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.7',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.8',
     [string]$OutputDirectory,
     [string]$CacheDirectory = (Join-Path $env:LOCALAPPDATA 'WeaveStudio/packaging-cache'),
     [string]$MinGitArchive
@@ -88,6 +88,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'workflows/weave-collaboration.ts') -Destination (Join-Path $payload 'workflows')
     Copy-Item -Recurse -LiteralPath (Join-Path $root 'workflows/lib') -Destination (Join-Path $payload 'workflows/lib')
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $payload 'LICENSE.txt')
+    Copy-Item -LiteralPath (Join-Path $root 'apps/web/src/components/workflows/weave-card-art/THIRD-PARTY-NOTICES.txt') -Destination (Join-Path $payload 'Model-card-credits.txt')
     $sdkVersion = '1.0.4370.26'
     $sdk = Get-Asset "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$sdkVersion/microsoft.web.webview2.$sdkVersion.nupkg" '1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4'
     $sdkStage = Join-Path $work 'webview-sdk'

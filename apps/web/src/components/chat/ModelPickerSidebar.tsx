@@ -14,7 +14,7 @@ import {
   type ProviderInstanceEntry,
 } from "../../providerInstances";
 
-function describeUnavailableInstance(
+export function describeUnavailableInstance(
   entry: ProviderInstanceEntry,
   resolve: MessageResolver,
 ): string {

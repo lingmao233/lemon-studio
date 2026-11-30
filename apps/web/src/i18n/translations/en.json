@@ -13113,5 +13113,11 @@
   "7703d0d4b0cf358c": "Add model",
   "f8a8d6883206f946": "Add custom model service",
   "55f68929a5390a42": "Edit custom model service",
-  "65bbaf0e12f069e5": "Open Settings → Agent providers → Edit custom model service to configure reasoning levels for this model."
+  "65bbaf0e12f069e5": "Open Settings → Agent providers → Edit custom model service to configure reasoning levels for this model.",
+  "e70c1ee66385e916": "Select a model to see its reasoning levels.",
+  "5c54f3b829f53e7c": "Browse provider cards",
+  "6c276c30cda4dda0": "Previous provider card",
+  "12a76434de8dbbbd": "Next provider card",
+  "167963d1e125bb8f": "Card artwork credits",
+  "d017fb964d1d3e54": "Provider cards"
 }

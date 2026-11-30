@@ -74,6 +74,11 @@ import {
 } from "../../providerInstances";
 import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
+import {
+  WeaveProviderCards,
+  type ProviderCardDeck,
+  type ProviderCardView,
+} from "../workflows/WeaveProviderCards";
 
 type ModelPickerItem = {
   slug: string;
@@ -369,6 +374,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   onFocusEffort?: () => void;
   /** Closes the list column, inside the popup's fixed height. */
   listFooter?: ReactNode;
+  providerCards?: ProviderCardDeck;
+  cardEffort?: ReactNode;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -385,6 +392,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     onOpenProviderSetup,
   } = props;
   const [searchQuery, setSearchQuery] = useState("");
+  const [cardPinned, setCardPinned] = useState(props.providerCards?.startPinned ?? false);
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
@@ -437,6 +445,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const [selectedInstanceId, setSelectedInstanceId] = useState<ProviderInstanceId | "favorites">(
     () => {
       if (
+        props.providerCards ||
         props.lockedProvider !== null ||
         activeInstanceHasSelectableUnavailableModel ||
         activeInstanceNeedsSetup
@@ -497,6 +506,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
 
   const handleSelectInstance = (instanceId: ProviderInstanceId | "favorites") => {
     setSelectedInstanceId(instanceId);
+    if (props.providerCards) {
+      setSearchQuery("");
+      setCardPinned(true);
+    }
     // Focusing the search on touch raises the on-screen keyboard on every provider tap.
     if (window.matchMedia("(pointer: coarse)").matches) return;
     window.requestAnimationFrame(() => {
@@ -545,6 +558,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     if (additive && onToggleModel) {
       onToggleModel(instanceId, resolvedModel);
     } else {
+      if (props.providerCards) {
+        setSelectedInstanceId(instanceId);
+        setCardPinned(true);
+        setSearchQuery("");
+      }
       onInstanceModelChange(instanceId, resolvedModel);
     }
     return resolvedModel;
@@ -808,6 +826,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
 
   const selectedEntry =
     selectedInstanceId === "favorites" ? undefined : entryByInstanceId.get(selectedInstanceId);
+  const cardView: ProviderCardView =
+    isSearching || (selectedInstanceId === "favorites" && cardPinned)
+      ? "results"
+      : cardPinned && selectedEntry && isProviderInstancePickerVisible(selectedEntry)
+        ? "locked"
+        : "gallery";
+  const gallery = Boolean(props.providerCards && cardView === "gallery");
   const providerSetupEntries =
     !isSearching && canOpenProviderSetup
       ? instanceEntries.filter(
@@ -931,6 +956,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       );
       return;
     }
+    if (gallery) return;
     const jumpIndex = modelPickerJumpIndexFromCommand(command ?? "");
     if (jumpIndex === null) {
       return;
@@ -959,10 +985,14 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
       <div
         ref={pickerContentRef}
-        className={cn(
-          "relative flex w-screen max-w-90 flex-row overflow-hidden",
-          props.docked ? "max-sm:h-56 max-sm:w-full max-sm:max-w-none" : "max-h-86.5",
-        )}
+        className={
+          props.providerCards
+            ? "weave-role-picker"
+            : cn(
+                "relative flex w-screen max-w-90 flex-row overflow-hidden",
+                props.docked ? "max-sm:h-56 max-sm:w-full max-sm:max-w-none" : "max-h-86.5",
+              )
+        }
         // Docked, the popup sets the height; a minimum here would overflow short windows.
         style={
           props.docked
@@ -974,32 +1004,61 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 }
         }
         data-model-picker-content="true"
+        data-card-view={props.providerCards ? cardView : undefined}
       >
-        {showSidebar && (
-          <ModelPickerSidebar
+        {props.providerCards ? (
+          <WeaveProviderCards
+            deck={props.providerCards}
+            view={cardView}
             selectedInstanceId={selectedInstanceId}
-            onSelectInstance={handleSelectInstance}
-            onFocusSearch={focusSearchInput}
-            instanceEntries={sidebarInstanceEntries}
-            showFavorites
-            {...(selectableUnavailableInstanceIds ? { selectableUnavailableInstanceIds } : {})}
-            {...(lockedDisabledInstanceIds
-              ? {
-                  disabledInstanceIds: lockedDisabledInstanceIds,
-                  getDisabledInstanceTooltip: (entry: ProviderInstanceEntry) =>
-                    gt(
-                      "{provider} is unavailable in this thread. Start a new thread to switch providers.",
-                      { provider: entry.displayName },
-                    ),
-                }
-              : {})}
+            entries={sidebarInstanceEntries}
+            disabledIds={lockedDisabledInstanceIds}
+            selectableUnavailableIds={selectableUnavailableInstanceIds}
+            onSelect={handleSelectInstance}
+            onBrowse={() => {
+              setSearchQuery("");
+              setCardPinned(false);
+              window.requestAnimationFrame(() => {
+                const list = pickerContentRef.current?.querySelector("[data-weave-provider-cards]");
+                const current = Array.from(
+                  list?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [],
+                );
+                (
+                  current.find(
+                    (button) => button.dataset.modelPickerProvider === selectedInstanceId,
+                  ) ?? current[0]
+                )?.focus({ preventScroll: false });
+              });
+            }}
+            onClose={onRequestClose}
           />
+        ) : (
+          showSidebar && (
+            <ModelPickerSidebar
+              selectedInstanceId={selectedInstanceId}
+              onSelectInstance={handleSelectInstance}
+              onFocusSearch={focusSearchInput}
+              instanceEntries={sidebarInstanceEntries}
+              showFavorites
+              {...(selectableUnavailableInstanceIds ? { selectableUnavailableInstanceIds } : {})}
+              {...(lockedDisabledInstanceIds
+                ? {
+                    disabledInstanceIds: lockedDisabledInstanceIds,
+                    getDisabledInstanceTooltip: (entry: ProviderInstanceEntry) =>
+                      gt(
+                        "{provider} is unavailable in this thread. Start a new thread to switch providers.",
+                        { provider: entry.displayName },
+                      ),
+                  }
+                : {})}
+            />
+          )
         )}
 
         <Combobox<string, boolean>
           inline
           items={allItemKeys}
-          filteredItems={filteredItemKeys}
+          filteredItems={gallery ? [] : filteredItemKeys}
           filter={null}
           autoHighlight
           open
@@ -1045,7 +1104,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           <div
             className={cn(
               "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40",
-              showSidebar && "border-l border-border/70",
+              props.providerCards
+                ? "weave-card-models"
+                : showSidebar && "border-l border-border/70",
             )}
           >
             <ComboboxSearchInput
@@ -1088,6 +1149,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                   e.preventDefault();
                   e.stopPropagation();
                   onRequestClose?.();
+                  return;
+                }
+                // No model row is shown until a card is pinned or a search is entered.
+                if (gallery && (e.key === "Enter" || e.key === "ArrowRight")) {
+                  e.stopPropagation();
                   return;
                 }
                 if (
@@ -1140,121 +1206,139 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               onTouchStart={(e) => e.stopPropagation()}
             />
 
-            <ModelPickerList
-              listRef={modelListRef}
-              itemKeys={filteredItemKeys}
-              extraData={modelListExtraData}
-              renderItem={({ item: modelKey, index }) => {
-                if (legacySection?.key === modelKey) {
-                  return (
-                    <ComboboxItem
-                      hideIndicator
-                      index={index}
-                      value={modelKey}
-                      aria-expanded={legacySection.isExpanded}
-                      className="group w-full cursor-pointer"
-                    >
-                      <span className="text-sm leading-snug text-muted-foreground group-hover:text-foreground group-data-highlighted:text-foreground">
-                        {legacySection.isExpanded
-                          ? gt("Show less", { $context: "collapses the list of older models" })
-                          : gt("Show more", { $context: "expands the list of older models" })}
-                      </span>
-                    </ComboboxItem>
-                  );
-                }
-                const subProviderSection = subProviderSectionByKey.get(modelKey);
-                if (subProviderSection) {
-                  const unavailable = subProviderSection.unavailableReason !== undefined;
-                  return (
-                    <ComboboxItem
-                      hideIndicator
-                      index={index}
-                      value={modelKey}
-                      disabled={unavailable}
-                      aria-expanded={unavailable ? undefined : subProviderSection.isExpanded}
-                      className="group w-full cursor-pointer"
-                    >
-                      <div className="min-w-0 flex-1 text-left">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <div className="min-w-0 truncate text-sm font-normal leading-snug">
-                            {subProviderSection.name}
-                          </div>
-                          {unavailable ? (
-                            <Badge variant="outline" size="sm">
-                              {gt("Unavailable", { $context: "backend cannot be used right now" })}
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <div className="mt-1 text-xs font-normal leading-snug text-muted-foreground">
-                          {subProviderSection.unavailableReason ??
-                            gt("{count, plural, one {{count} model} other {{count} models}}", {
-                              count: subProviderSection.models.length,
-                            })}
-                        </div>
-                      </div>
-                      {unavailable ? null : (
-                        <ChevronRightIcon
-                          className={cn(
-                            "size-4 shrink-0 transition-transform",
-                            subProviderSection.isExpanded && "rotate-90",
-                          )}
-                        />
-                      )}
-                    </ComboboxItem>
-                  );
-                }
-                const model = filteredModelByKey.get(modelKey);
-                if (!model) {
-                  return null;
-                }
-                const disabledReason =
-                  getModelDisabledReason?.(model.instanceId, model.slug) ?? null;
-                return (
-                  <ModelListRow
-                    key={modelKey}
-                    index={index}
-                    slug={model.slug}
-                    name={model.name}
-                    subProvider={model.subProvider}
-                    instanceId={model.instanceId}
-                    driverKind={model.driverKind}
-                    providerDisplayName={model.instanceDisplayName}
-                    providerAccentColor={model.instanceAccentColor}
-                    acpRegistryAgentId={model.acpRegistryAgentId}
-                    acpRegistryIconUrl={model.acpRegistryIconUrl}
-                    isFavorite={favoritesSet.has(providerModelKey(model.instanceId, model.slug))}
-                    isSelected={
-                      selectedModelKeys !== undefined
-                        ? selectedModelKeySet.has(modelKey)
-                        : modelKey === activeModelKey
+            {!gallery && (
+              <>
+                <ModelPickerList
+                  listRef={modelListRef}
+                  itemKeys={filteredItemKeys}
+                  extraData={modelListExtraData}
+                  renderItem={({ item: modelKey, index }) => {
+                    if (legacySection?.key === modelKey) {
+                      return (
+                        <ComboboxItem
+                          hideIndicator
+                          index={index}
+                          value={modelKey}
+                          aria-expanded={legacySection.isExpanded}
+                          className="group w-full cursor-pointer"
+                        >
+                          <span className="text-sm leading-snug text-muted-foreground group-hover:text-foreground group-data-highlighted:text-foreground">
+                            {legacySection.isExpanded
+                              ? gt("Show less", { $context: "collapses the list of older models" })
+                              : gt("Show more", { $context: "expands the list of older models" })}
+                          </span>
+                        </ComboboxItem>
+                      );
                     }
-                    favoriteStarOnHover={selectedInstanceId === "favorites" && !isSearching}
-                    showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
-                    showNewBadge={model.badge === "new"}
-                    unavailable={model.isUnavailable === true}
-                    jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
-                    disabledReason={disabledReason}
-                    onToggleFavorite={toggleFavorite}
-                  />
-                );
-              }}
-            />
-            <ModelPickerProviderNotices
-              setupEntries={providerSetupEntries}
-              updateRequiredNotices={updateRequiredNotices}
-              emptyLabel={
-                selectedInstanceId === "favorites" && !isSearching
-                  ? gt("No favorites yet")
-                  : workspaceModelsScanning
-                    ? gt("Searching project models...")
-                    : gt("No models found")
-              }
-              onRequestClose={onRequestClose}
-              onOpenProviderSetup={onOpenProviderSetup}
-            />
-            {props.listFooter}
+                    const subProviderSection = subProviderSectionByKey.get(modelKey);
+                    if (subProviderSection) {
+                      const unavailable = subProviderSection.unavailableReason !== undefined;
+                      return (
+                        <ComboboxItem
+                          hideIndicator
+                          index={index}
+                          value={modelKey}
+                          disabled={unavailable}
+                          aria-expanded={unavailable ? undefined : subProviderSection.isExpanded}
+                          className="group w-full cursor-pointer"
+                        >
+                          <div className="min-w-0 flex-1 text-left">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <div className="min-w-0 truncate text-sm font-normal leading-snug">
+                                {subProviderSection.name}
+                              </div>
+                              {unavailable ? (
+                                <Badge variant="outline" size="sm">
+                                  {gt("Unavailable", {
+                                    $context: "backend cannot be used right now",
+                                  })}
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <div className="mt-1 text-xs font-normal leading-snug text-muted-foreground">
+                              {subProviderSection.unavailableReason ??
+                                gt("{count, plural, one {{count} model} other {{count} models}}", {
+                                  count: subProviderSection.models.length,
+                                })}
+                            </div>
+                          </div>
+                          {unavailable ? null : (
+                            <ChevronRightIcon
+                              className={cn(
+                                "size-4 shrink-0 transition-transform",
+                                subProviderSection.isExpanded && "rotate-90",
+                              )}
+                            />
+                          )}
+                        </ComboboxItem>
+                      );
+                    }
+                    const model = filteredModelByKey.get(modelKey);
+                    if (!model) {
+                      return null;
+                    }
+                    const disabledReason =
+                      getModelDisabledReason?.(model.instanceId, model.slug) ?? null;
+                    return (
+                      <ModelListRow
+                        key={modelKey}
+                        index={index}
+                        slug={model.slug}
+                        name={model.name}
+                        subProvider={model.subProvider}
+                        instanceId={model.instanceId}
+                        driverKind={model.driverKind}
+                        providerDisplayName={model.instanceDisplayName}
+                        providerAccentColor={model.instanceAccentColor}
+                        acpRegistryAgentId={model.acpRegistryAgentId}
+                        acpRegistryIconUrl={model.acpRegistryIconUrl}
+                        isFavorite={favoritesSet.has(
+                          providerModelKey(model.instanceId, model.slug),
+                        )}
+                        isSelected={
+                          selectedModelKeys !== undefined
+                            ? selectedModelKeySet.has(modelKey)
+                            : modelKey === activeModelKey
+                        }
+                        favoriteStarOnHover={selectedInstanceId === "favorites" && !isSearching}
+                        showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
+                        showNewBadge={model.badge === "new"}
+                        unavailable={model.isUnavailable === true}
+                        jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
+                        disabledReason={disabledReason}
+                        onToggleFavorite={toggleFavorite}
+                      />
+                    );
+                  }}
+                />
+                <ModelPickerProviderNotices
+                  setupEntries={providerSetupEntries}
+                  updateRequiredNotices={updateRequiredNotices}
+                  emptyLabel={
+                    selectedInstanceId === "favorites" && !isSearching
+                      ? gt("No favorites yet")
+                      : workspaceModelsScanning
+                        ? gt("Searching project models...")
+                        : gt("No models found")
+                  }
+                  onRequestClose={onRequestClose}
+                  onOpenProviderSetup={onOpenProviderSetup}
+                />
+                {props.listFooter}
+              </>
+            )}
           </div>
         </Combobox>
+        {props.providerCards &&
+          cardView === "locked" &&
+          (selectedInstanceId === props.activeInstanceId && activeModelKey ? (
+            props.cardEffort
+          ) : (
+            <div className="weave-card-effort gap-2 p-3 text-xs text-muted-foreground">
+              <span className="font-medium">{gt("Reasoning effort")}</span>
+              <p>{gt("Select a model to see its reasoning levels.")}</p>
+            </div>
+          ))}
       </div>
     </>
   );

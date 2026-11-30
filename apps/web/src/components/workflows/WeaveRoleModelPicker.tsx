@@ -3,7 +3,7 @@ import {
   isReasoningSelect,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import type { ModelSelection, ProviderOptionSelection } from "@t3tools/contracts";
+import type { ModelSelection, ProviderOptionSelection, ServerSettings } from "@t3tools/contracts";
 import {
   createModelSelection,
   pickModelSelection,
@@ -17,6 +17,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ComposerEffortColumn } from "../chat/ComposerModelEffort";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
+import { roleCardArt } from "./WeaveProviderCards";
 import {
   CustomModelServiceDialog,
   useCanManageCustomModelServices,
@@ -72,7 +73,7 @@ export function WeaveRoleModelPicker({
   role,
   onChange,
   compact,
-  providerConfig,
+  instances,
   ...picker
 }: Pick<
   ComponentProps<typeof ProviderModelPicker>,
@@ -86,11 +87,12 @@ export function WeaveRoleModelPicker({
   role: ReturnType<typeof resolveWeaveRoleModel>;
   onChange: (selection: ModelSelection) => void;
   compact: boolean;
-  providerConfig: unknown;
+  instances: ServerSettings["providerInstances"];
 }) {
   const gt = useGT();
   const messages = useMessages();
   const [open, setOpen] = useState(false);
+  const [openToCurrentCard, setOpenToCurrentCard] = useState(false);
   const [addingGateway, setAddingGateway] = useState(false);
   const canManageGateways = useCanManageCustomModelServices(picker.environmentId);
   const [refreshing, setRefreshing] = useState(false);
@@ -98,6 +100,7 @@ export function WeaveRoleModelPicker({
     label: "refresh provider models",
   });
   const { selection, entry, model, effort, option } = role;
+  const providerConfig = entry && instances[entry.instanceId]?.config;
   const instanceId =
     selection?.instanceId ??
     picker.instanceEntries.find((candidate) => candidate.enabled)?.instanceId;
@@ -133,13 +136,8 @@ export function WeaveRoleModelPicker({
   const label = gt("Reasoning effort");
   const isDsh =
     entry?.driverKind === "acpRegistry" &&
-    providerConfig &&
-    typeof providerConfig === "object" &&
-    "commandPath" in providerConfig &&
-    typeof providerConfig.commandPath === "string" &&
-    /(?:^|[\\/])(?:dsh(?:\.cmd|\.exe)?|DeepSeek Harness\.exe)$/iu.test(
-      providerConfig.commandPath.trim().replace(/^"|"$/gu, ""),
-    );
+    (roleCardArt(entry, providerConfig) === "dsh" ||
+      (providerConfig && typeof providerConfig === "object" && "gateway" in providerConfig));
   const descriptor = effort && {
     ...effort,
     label,
@@ -147,9 +145,12 @@ export function WeaveRoleModelPicker({
       ? {
           options: effort.options.map((choice) => ({
             ...choice,
-            label: Object.hasOwn(levelLabels, choice.label)
-              ? messages(levelLabels[choice.label]!)
-              : choice.label,
+            label:
+              choice.label === "Provider default"
+                ? gt("Provider default")
+                : Object.hasOwn(levelLabels, choice.label)
+                  ? messages(levelLabels[choice.label]!)
+                  : choice.label,
           })),
         }
       : {}),
@@ -188,9 +189,17 @@ export function WeaveRoleModelPicker({
         activeInstanceId={instanceId}
         model={selection?.model ?? ""}
         lockedProvider={null}
+        providerCards={{
+          title: picker.triggerAriaLabel ?? gt("Providers"),
+          startPinned: openToCurrentCard,
+          artwork: (item) => roleCardArt(item, instances[item.instanceId]?.config),
+        }}
         isComposerOwned={false}
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpenToCurrentCard(false);
+          setOpen(next);
+        }}
         footer={
           openGateway ? <div className="border-t border-border p-1">{openGateway}</div> : undefined
         }
@@ -269,7 +278,10 @@ export function WeaveRoleModelPicker({
           aria-expanded={open}
           aria-haspopup="dialog"
           aria-label={label}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setOpenToCurrentCard(true);
+            setOpen(true);
+          }}
           className="min-w-0 max-w-full"
         >
           <GaugeIcon className="size-3.5" />

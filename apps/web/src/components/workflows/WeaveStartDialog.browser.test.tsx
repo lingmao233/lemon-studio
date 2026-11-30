@@ -22,6 +22,11 @@ const instanceId = ProviderInstanceId.make("codex");
 const prior = { instanceId, model: "reasoner" };
 const workerInstanceId = ProviderInstanceId.make("claudeAgent");
 const dshInstanceId = ProviderInstanceId.make("dsh-local");
+const gatewaySlug = JSON.stringify(["weave-gateway", "deepseek-pro"]);
+const gateways = [
+  { instanceId: ProviderInstanceId.make("gateway_north"), displayName: "Team gateway" },
+  { instanceId: ProviderInstanceId.make("gateway_south"), displayName: "Team gateway" },
+] as const;
 const state = vi.hoisted(() => ({ start: vi.fn(), refresh: vi.fn(), workflowsEnabled: true }));
 const allowed = Atom.make(true);
 const codex: ServerProvider = {
@@ -59,6 +64,19 @@ const codex: ServerProvider = {
 };
 const providers = Atom.make<ReadonlyArray<ServerProvider>>([
   codex,
+  ...gateways.map((gateway) => ({
+    ...codex,
+    ...gateway,
+    driver: ProviderDriverKind.make("acpRegistry"),
+    models: [
+      {
+        slug: gatewaySlug,
+        name: "DeepSeek Pro",
+        capabilities: codex.models[0]!.capabilities,
+        isCustom: false,
+      },
+    ],
+  })),
   {
     ...codex,
     instanceId: dshInstanceId,
@@ -142,6 +160,25 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
     defaultModelSelection: { instanceId, model: "builder" },
     providerInstances: {
       ...DEFAULT_UNIFIED_SETTINGS.providerInstances,
+      ...Object.fromEntries(
+        gateways.map(({ instanceId: id, displayName }) => [
+          id,
+          {
+            driver: "acpRegistry",
+            displayName,
+            enabled: true,
+            config: {
+              source: "local",
+              commandPath: "dsh",
+              gateway: {
+                baseUrl: "https://example.com/v1",
+                api: "openai-responses",
+                models: [{ id: "deepseek-pro", reasoningLevels: ["low", "high"] }],
+              },
+            },
+          },
+        ]),
+      ),
       [dshInstanceId]: {
         driver: "acpRegistry",
         displayName: "DeepSeek Harness",
@@ -199,6 +236,80 @@ function reset() {
 }
 
 describe("New chat collaboration", () => {
+  it("browses provider cards by scrolling and keyboard without changing either role", async () => {
+    reset();
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(390, 844);
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+    };
+    await using screen = await render(<Draft initialProjectId="project" initialPlanner={prior} />);
+    const plan = screen.getByRole("button", { name: "Planning model", exact: true });
+    const worker = screen.getByRole("button", { name: "Execution model", exact: true });
+    await plan.click();
+    const firstCard = page.getByRole("button", { name: "Codex", exact: true });
+    await expect.element(firstCard).toBeVisible();
+    const rail = page.getByRole("toolbar", { name: "Provider cards" }).element() as HTMLElement;
+    expect(rail.scrollWidth).toBeGreaterThan(rail.clientWidth);
+    rail.scrollTo({ left: rail.scrollWidth, behavior: "instant" });
+    expect(rail.scrollLeft).toBeGreaterThan(0);
+    const dsh = page.getByRole("button", { name: "DeepSeek Harness", exact: true });
+    (dsh.element() as HTMLButtonElement).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(document.activeElement).not.toBe(dsh.element());
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.element(dsh).toHaveFocus();
+    await expect
+      .element(page.getByRole("option", { name: /DeepSeek Flash/ }))
+      .not.toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("option", { name: /DeepSeek Flash/ })).toBeVisible();
+    await expect.element(plan).toHaveTextContent("Planning model A");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(plan).toHaveTextContent("Planning model A");
+    await expect.element(worker).toHaveTextContent("Builder default");
+  });
+  it("routes the same model ID independently through two locked gateway cards", async () => {
+    reset();
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1200, 820);
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+    };
+    await using screen = await render(
+      <Draft initialProjectId="project" initialPlanner={prior} goal="Use both routes" />,
+    );
+    for (const [role, gateway, effort] of [
+      ["Planning model", gateways[0], /^High\b/],
+      ["Execution model", gateways[1], /^Low\b/],
+    ] as const) {
+      await screen.getByRole("button", { name: role, exact: true }).click();
+      await page
+        .getByRole("button", {
+          name: `${gateway.displayName} · ${gateway.instanceId}`,
+          exact: true,
+        })
+        .click();
+      await page.getByRole("option", { name: /DeepSeek Pro/ }).click();
+      await page.getByRole("radio", { name: effort }).click();
+      await userEvent.keyboard("{Escape}");
+    }
+    await screen.getByRole("button", { name: "Start collaboration" }).click();
+    await expect
+      .poll(() => state.start.mock.calls[0]?.[1]?.input)
+      .toMatchObject({
+        planner: {
+          instanceId: gateways[0].instanceId,
+          model: gatewaySlug,
+          options: [{ id: "reasoningEffort", value: "high" }],
+        },
+        worker: {
+          instanceId: gateways[1].instanceId,
+          model: gatewaySlug,
+          options: [{ id: "reasoningEffort", value: "low" }],
+        },
+      });
+  });
   it("opens the custom service editor from either role without changing the other role", async () => {
     reset();
     await using screen = await render(<Draft initialProjectId="project" initialPlanner={prior} />);
@@ -291,7 +402,9 @@ describe("New chat collaboration", () => {
       .element(plan.getByRole("button", { name: "Reasoning effort" }))
       .toHaveTextContent("Reasoning effort · Provider default");
     await plan.getByRole("button", { name: "Planning model" }).click();
+    await page.getByRole("button", { name: "Codex", exact: true }).click();
     await page.getByRole("radio", { name: "High", exact: true }).click();
+    await page.getByRole("button", { name: "Browse provider cards", exact: true }).click();
     await page.getByRole("button", { name: "DeepSeek Harness", exact: true }).click();
     await page.getByRole("option", { name: /DeepSeek Flash/ }).click();
     await expect
@@ -332,7 +445,11 @@ describe("New chat collaboration", () => {
     );
     for (const label of ["Planning model", "Execution model"]) {
       await screen.getByRole("button", { name: label, exact: true }).click();
-      await page.getByRole("button", { name: "Claude", exact: true }).click();
+      if (label === "Planning model") {
+        await page.getByRole("button", { name: "Claude", exact: true }).click();
+      } else {
+        await userEvent.fill(page.getByPlaceholder("Search models..."), "Team builder");
+      }
       await expect
         .element(page.getByRole("option", { name: /Builder rapid/ }))
         .not.toBeInTheDocument();

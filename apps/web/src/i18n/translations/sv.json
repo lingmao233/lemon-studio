@@ -13111,5 +13111,11 @@
   "7703d0d4b0cf358c": "Lägg till modell",
   "f8a8d6883206f946": "Lägg till egen modelltjänst",
   "55f68929a5390a42": "Redigera egen modelltjänst",
-  "65bbaf0e12f069e5": "Öppna Inställningar → Agentleverantörer → Redigera egen modelltjänst för att ange resonemangsnivåer."
+  "65bbaf0e12f069e5": "Öppna Inställningar → Agentleverantörer → Redigera egen modelltjänst för att ange resonemangsnivåer.",
+  "e70c1ee66385e916": "Välj en modell för att se vilka resonemangsnivåer den stöder.",
+  "5c54f3b829f53e7c": "Bläddra bland leverantörskort",
+  "6c276c30cda4dda0": "Föregående leverantörskort",
+  "12a76434de8dbbbd": "Nästa leverantörskort",
+  "167963d1e125bb8f": "Bildkällor för korten",
+  "d017fb964d1d3e54": "Leverantörskort"
 }

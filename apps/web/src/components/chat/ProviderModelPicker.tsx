@@ -33,6 +33,7 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import type { ProviderCardDeck } from "../workflows/WeaveProviderCards";
 
 /** Holds the page still behind the open picker; its lifetime is the popup element's. */
 function lockBackgroundScroll(popup: HTMLElement | null) {
@@ -127,6 +128,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
    * until Escape or an outside press, and picking a model moves focus to its levels.
    */
   effortColumn?: ReactNode;
+  providerCards?: ProviderCardDeck;
   footer?: ReactNode;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -290,6 +292,24 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     "data-chat-provider-model-picker-label": "true",
   } as const;
 
+  const effortPanel = props.effortColumn && (
+    <div
+      data-model-picker-effort
+      className={
+        props.providerCards
+          ? "weave-card-effort"
+          : "flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0"
+      }
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowLeft" || event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        searchInputRef.current?.focus();
+      }}
+    >
+      {props.effortColumn}
+    </div>
+  );
   const picker = (
     <ModelPickerContent
       searchInputRef={searchInputRef}
@@ -311,6 +331,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       {...(props.keybindings ? { keybindings: props.keybindings } : {})}
       modelOptionsByInstance={props.modelOptionsByInstance}
       terminalOpen={props.terminalOpen ?? false}
+      {...(props.providerCards
+        ? { providerCards: props.providerCards, cardEffort: effortPanel }
+        : {})}
       onRequestClose={() => setIsMenuOpen(false)}
       {...(props.onOpenProviderSetup ? { onOpenProviderSetup: props.onOpenProviderSetup } : {})}
       getModelDisabledReason={(instanceId, model) =>
@@ -462,10 +485,17 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }}
         initialFocus={isCoarsePointer ? popupRef : searchInputRef}
         align={props.popupAlign ?? "start"}
+        width={props.providerCards ? "provider-cards" : "auto"}
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
         {...(docked
-          ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
+          ? {
+              side: "top" as const,
+              collisionAvoidance: {
+                side: props.providerCards ? ("flip" as const) : ("shift" as const),
+                align: "shift" as const,
+              },
+            }
           : {})}
         className="before:hidden"
         padding="none"
@@ -476,21 +506,15 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             <div className="flex max-h-(--available-height) flex-col">
               {/* One fixed height, so a model with more options never resizes the popup. Short
                   windows shrink it and keep the footer. */}
-              <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">
+              <div
+                className={
+                  props.providerCards
+                    ? "flex min-h-0 flex-col"
+                    : "flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col"
+                }
+              >
                 {picker}
-                <div
-                  data-model-picker-effort
-                  className="flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0"
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowLeft" || event.altKey || event.ctrlKey || event.metaKey)
-                      return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    searchInputRef.current?.focus();
-                  }}
-                >
-                  {props.effortColumn}
-                </div>
+                {!props.providerCards && effortPanel}
               </div>
               {props.footer}
             </div>

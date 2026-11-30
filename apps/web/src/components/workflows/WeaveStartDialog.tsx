@@ -211,9 +211,7 @@ function WeaveStartForm(
   ) => (
     <WeaveRoleModelPicker
       role={role}
-      providerConfig={
-        role.entry ? settings.providerInstances[role.entry.instanceId]?.config : undefined
-      }
+      instances={settings.providerInstances}
       onChange={change}
       compact={Boolean(chat)}
       environmentId={environmentId}

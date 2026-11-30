@@ -1,0 +1,316 @@
+@utility weave-role-picker {
+  width: 100%;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  color: var(--popover-foreground);
+  overflow: hidden;
+  background: var(--popover);
+}
+
+.weave-role-picker[data-card-view="gallery"] {
+  grid-template: "head" auto "rail" minmax(0, auto) "models" auto / minmax(0, 1fr);
+}
+
+.weave-role-picker[data-card-view="locked"] {
+  grid-template: "head head head" auto "rail models effort" minmax(0, 1fr) / minmax(
+      6.75rem,
+      23%
+    ) minmax(0, 1.4fr) minmax(0, 1fr);
+  height: min(17.5rem, max(11rem, calc(var(--available-height, 22rem) - 2.25rem)));
+}
+
+.weave-role-picker[data-card-view="results"] {
+  grid-template: "head" auto "models" minmax(0, 1fr) / minmax(0, 1fr);
+  height: min(17.5rem, max(11rem, calc(var(--available-height, 22rem) - 2.25rem)));
+}
+
+@utility weave-cards-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.weave-cards-head h2 {
+  margin-inline: 0.2rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+@utility weave-cards-actions {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: 0.125rem;
+}
+
+@utility weave-art-credits {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  height: 1.75rem;
+  width: 1.75rem;
+  color: var(--muted-foreground);
+  border-radius: 0.5rem;
+}
+
+.weave-art-credits svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.weave-art-credits:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+@utility weave-card-track {
+  grid-area: rail;
+  display: flex;
+  position: relative;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.65rem;
+  gap: 0.55rem;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0.65rem;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  background: linear-gradient(145deg, var(--muted), var(--popover));
+}
+
+@utility weave-provider-card {
+  --weave-sky: #746c96;
+  --weave-night: #27243d;
+  --weave-horizon: #4b405e;
+  --weave-gold: #f4dda4;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  flex: 0 0 clamp(7.8rem, 23%, 9.6rem);
+  height: clamp(8rem, 26vh, 11.6rem);
+  overflow: hidden;
+  scroll-snap-align: start;
+  border: 1px solid
+    color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 65%, var(--weave-night));
+  border-radius: 0.72rem;
+  background:
+    radial-gradient(ellipse at 65% 22%, var(--weave-accent, var(--weave-sky)), transparent 70%),
+    linear-gradient(150deg, var(--weave-night), var(--weave-horizon));
+  box-shadow: inset 0 0 0 3px #fff2;
+  cursor: pointer;
+  transition: filter 0.14s ease-out;
+}
+
+.weave-provider-card[data-art="claude"] {
+  --weave-night: #422d3c;
+  --weave-horizon: #855148;
+  --weave-sky: #d59a73;
+}
+.weave-provider-card[data-art="dsh"] {
+  --weave-night: #162945;
+  --weave-horizon: #344b84;
+  --weave-sky: #5596c7;
+}
+.weave-provider-card[data-art="antigravity"] {
+  --weave-night: #252240;
+  --weave-horizon: #524367;
+  --weave-sky: #8b7aad;
+}
+.weave-provider-card[data-art="codex"] {
+  --weave-night: #183038;
+  --weave-horizon: #346b69;
+  --weave-sky: #68abac;
+}
+.weave-provider-card[data-art="custom"] {
+  --weave-night: #3b243c;
+  --weave-horizon: #744655;
+  --weave-sky: #b17881;
+}
+.weave-provider-card:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+.weave-provider-card::before,
+.weave-provider-card::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  background: var(--weave-gold);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.weave-provider-card::before {
+  top: 0.48rem;
+  left: 0.48rem;
+}
+.weave-provider-card::after {
+  bottom: 2.1rem;
+  right: 0.45rem;
+  width: 0.38rem;
+  height: 0.38rem;
+}
+.weave-provider-card:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
+}
+.weave-provider-card:disabled {
+  filter: saturate(0.28);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+@utility weave-card-sky {
+  position: absolute;
+  pointer-events: none;
+  inset: 0.27rem;
+  border: 1px solid #f6e1b080;
+  border-radius: 0.48rem;
+  background:
+    radial-gradient(circle at 17% 12%, #fff9db 0 1px, transparent 1.5px),
+    radial-gradient(circle at 82% 22%, #fff9db 0 1px, transparent 1.5px),
+    radial-gradient(circle at 15% 58%, #fff9db 0 1px, transparent 1.5px),
+    radial-gradient(circle at 92% 67%, #fff9db 0 1px, transparent 1.5px);
+}
+.weave-card-sky::after {
+  content: "";
+  position: absolute;
+  inset: 15% 9% 30%;
+  border: 1px solid #f6e1b075;
+  border-radius: 50%;
+  transform: rotate(-29deg);
+}
+@utility weave-card-portrait {
+  position: absolute;
+  left: 0;
+  bottom: 1rem;
+  width: 100%;
+  height: calc(100% - 1.1rem);
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}
+@utility weave-card-name {
+  width: calc(100% - 0.7rem);
+  margin: 0.35rem;
+  position: relative;
+  display: -webkit-box;
+  z-index: 1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  padding: 0.35rem 0.4rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border-top: 1px solid #f9e7bd9c;
+  border-radius: 0 0 0.35rem 0.35rem;
+  color: #fff8e8;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--weave-night) 96%, transparent),
+    color-mix(in srgb, var(--weave-horizon) 92%, transparent)
+  );
+  font-size: 0.78rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+@utility weave-card-pin {
+  position: absolute;
+  right: 0.52rem;
+  top: 0.52rem;
+  display: flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.12rem 0.32rem;
+  border-radius: 0.32rem;
+  background: #211c2ee8;
+  color: var(--weave-gold);
+  font-size: 0.69rem;
+}
+.weave-card-pin svg {
+  height: 0.7rem;
+  width: 0.7rem;
+}
+.weave-role-picker[data-card-view="locked"] .weave-card-track {
+  overflow: hidden;
+  scroll-snap-type: none;
+}
+.weave-role-picker[data-card-view="locked"] .weave-provider-card {
+  height: 100%;
+  flex-basis: 100%;
+  cursor: default;
+}
+@utility weave-card-models {
+  grid-area: models;
+  min-width: 0;
+}
+.weave-role-picker[data-card-view="gallery"] .weave-card-models {
+  padding-bottom: 0.45rem;
+}
+@utility weave-card-effort {
+  grid-area: effort;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  border-inline-start: 1px solid var(--border);
+  background: var(--muted);
+}
+.weave-role-picker[data-card-view="locked"] :is(.weave-card-models, .weave-card-effort) {
+  animation: weave-card-panel 0.16s ease-out;
+}
+@keyframes weave-card-panel {
+  from {
+    transform: translateX(-5px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 580px) {
+  .weave-role-picker[data-card-view="locked"] {
+    grid-template: "head head" auto "rail rail" minmax(3.75rem, 6rem) "models effort" minmax(
+        6.5rem,
+        1fr
+      ) / minmax(0, 1.25fr) minmax(0, 1fr);
+    height: min(23rem, calc(var(--available-height, 26rem) - 2.25rem));
+  }
+  .weave-role-picker[data-card-view="locked"] .weave-card-track {
+    padding: 0.35rem 0.6rem;
+  }
+  .weave-role-picker[data-card-view="locked"] .weave-card-portrait {
+    width: 50%;
+    height: 150%;
+    left: auto;
+    right: 3%;
+    bottom: -30%;
+    object-position: center;
+  }
+  .weave-role-picker[data-card-view="locked"] .weave-card-name {
+    max-width: 55%;
+    width: auto;
+    min-width: 30%;
+  }
+  .weave-role-picker[data-card-view="locked"] .weave-card-pin {
+    right: 0.45rem;
+    top: 0.45rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weave-role-picker[data-card-view="locked"] :is(.weave-card-models, .weave-card-effort) {
+    animation: none;
+  }
+  .weave-provider-card {
+    transition: none;
+  }
+}
