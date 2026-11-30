@@ -27,9 +27,10 @@ import {
 import { ProviderDriverError } from "../Errors.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
+  applyPreferredCodexDefaultModel,
   checkCodexProviderStatus,
   makePendingCodexProvider,
-  makeCodexSkillsProbe,
+  makeCodexWorkspaceProbe,
   withCodexAppServerClient,
 } from "../CodexProvider.ts";
 import { resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
@@ -273,14 +274,11 @@ export const CodexDriver: ProviderDriver<
     // Kick the TTL-gated manifest refresh in the background and classify with the in-memory
     // manifest, so a slow or hung fetch never delays the provider check.
     const checkProvider = modelCatalog.refreshInBackground.pipe(
-      Effect.andThen(
-        Effect.zipWith(
-          checkCodexProviderStatus(effectiveConfig, undefined, processEnv),
-          currentCatalog,
-          (draft, catalog) => stampIdentity(applyCodexModelCatalog(draft, catalog)),
-          { concurrent: true },
-        ),
+      Effect.andThen(currentCatalog),
+      Effect.flatMap((catalog) =>
+        checkCodexProviderStatus(effectiveConfig, undefined, processEnv, undefined, catalog),
       ),
+      Effect.map(stampIdentity),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, pathService),
@@ -325,7 +323,7 @@ export const CodexDriver: ProviderDriver<
       processEnv,
       snapshot.getSnapshot.pipe(Effect.map((value) => value.models)),
     );
-    const probeSkills = yield* makeCodexSkillsProbe().pipe(
+    const probeWorkspace = yield* makeCodexWorkspaceProbe().pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
     const snapshotForCwd = (cwd: string) =>
@@ -333,7 +331,7 @@ export const CodexDriver: ProviderDriver<
         ? snapshot.getSnapshot
         : Effect.all([
             snapshot.getSnapshot,
-            probeSkills({
+            probeWorkspace({
               binaryPath: effectiveConfig.binaryPath,
               homePath: effectiveConfig.homePath,
               launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
@@ -341,13 +339,27 @@ export const CodexDriver: ProviderDriver<
               environment: processEnv,
             }).pipe(Effect.timeout(resolveProviderProbeTimeoutMs("codex", 20_000, processEnv))),
           ]).pipe(
-            Effect.map(([machineSnapshot, skills]) => ({ ...machineSnapshot, skills })),
+            Effect.map(([machineSnapshot, { skills, configuredModel }]) => ({
+              ...machineSnapshot,
+              skills,
+              ...(configuredModel &&
+              !machineSnapshot.models.some(
+                (model) => model.slug === configuredModel && model.isDefault,
+              )
+                ? {
+                    workspaceModels: applyPreferredCodexDefaultModel(
+                      machineSnapshot.models,
+                      configuredModel,
+                    ),
+                  }
+                : {}),
+            })),
             Effect.mapError(
               (cause) =>
                 new ProviderDriverError({
                   driver: DRIVER_KIND,
                   instanceId,
-                  detail: `Failed to probe Codex skills for '${cwd}'`,
+                  detail: `Failed to probe Codex workspace settings for '${cwd}'`,
                   cause,
                 }),
             ),

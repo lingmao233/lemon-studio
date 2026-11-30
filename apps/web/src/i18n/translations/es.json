@@ -13068,5 +13068,9 @@
   "cf0d9de53ed45a98": "Usar la carpeta del proyecto actual",
   "55ef3baabf84c5ea": "Chat con un modelo",
   "65634a52dcb1e229": "Añade la carpeta de este árbol de trabajo como proyecto para iniciar aquí una colaboración.",
-  "6d93d8fdbf630fe5": "Configuración de colaboración"
+  "6d93d8fdbf630fe5": "Configuración de colaboración",
+  "40b3b88146cda930": "Usa una credencial guardada en DSH o apiKeyEnv para este modelo. Si tu pasarela requiere cabeceras personalizadas o una URL con credenciales, configura el modelo en el perfil ACP de DSH y actualiza este proveedor.",
+  "50ae9e63a8ea1e59": "Weave no pudo leer la configuración del modelo guardada en DSH. Revisa el perfil activo de DSH o configura el modelo en su perfil ACP y actualiza este proveedor.",
+  "01c09d6c315ad85e": "Este modelo no indica niveles de razonamiento disponibles.",
+  "93b5ab701b84a8fd": "En DeepSeek Harness, abre Configuración → Modelos, despliega este modelo y configura sus niveles de razonamiento. Luego actualiza el proveedor en Weave."
 }

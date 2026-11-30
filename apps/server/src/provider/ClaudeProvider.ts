@@ -13,6 +13,7 @@ import {
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -94,6 +95,21 @@ function claudeProviderModels(
   ).map((model) =>
     model.isCustom ? { ...model, capabilities: withUltracodeToggle(model.capabilities) } : model,
   );
+}
+
+function claudeModelsFromProbe(
+  catalog: ClaudeModelCatalog,
+  builtInModels: ReadonlyArray<ServerProviderModel>,
+  settings: ClaudeSettings,
+  capabilities: ClaudeCapabilitiesProbe | undefined,
+) {
+  const reportedModels = claudeReportedModels(catalog, settings.customModels, capabilities?.models);
+  const models = capClaudeCatalogEffort(
+    catalog,
+    claudeProviderModels([...builtInModels, ...reportedModels], settings.customModels),
+    capabilities?.effortCapSources ?? [],
+  );
+  return { models, hasReportedModels: reportedModels.length > 0 };
 }
 
 const CLAUDE_PRESENTATION = {
@@ -320,6 +336,7 @@ export type ClaudeCapabilitiesProbe = {
   readonly apiProvider: string | undefined;
   readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
   readonly models?: ReadonlyArray<ClaudeModelInfo>;
+  readonly gatewayDiscoveryPending?: boolean;
   /** Undefined means get_usage failed; absent windows on success mean no subscription windows, as with API keys. */
   readonly usage?: Pick<SDKControlGetUsageResponse, "rate_limits_available" | "rate_limits">;
   readonly usageCheckedAt?: string;
@@ -503,13 +520,10 @@ const probeClaudeCapabilities = (
       claudeEnvironment,
     );
     const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
-    // Workspace probes (no usage) discard models; the machine probe refreshes the shared cache.
-    const graceMs = includeStatus
-      ? claudeGatewayDiscoveryGraceMs({
-          ...claudeEnvironment,
-          ...(yield* readClaudeSettingsEnv(claudeSettings, cwd, claudeEnvironment)),
-        })
-      : 0;
+    const graceMs = claudeGatewayDiscoveryGraceMs({
+      ...claudeEnvironment,
+      ...(yield* readClaudeSettingsEnv(claudeSettings, cwd, claudeEnvironment)),
+    });
     const platform = yield* HostProcess.Platform;
     const spawnVia =
       platform === "win32"
@@ -547,7 +561,7 @@ const probeClaudeCapabilities = (
         // Usage has its own deadline so a slow optional request cannot discard initialization.
         // Only the rate limits are read, so skip the local transcript scan that fills
         // `behaviors`: with a few GB of transcripts it outlasts the deadline.
-        // The effort caps are read in parallel under the same deadline; workspace probes skip both.
+        // Workspace probes skip account usage. Effort limits can differ by project.
         const usageCheckedAt = DateTime.formatIso(yield* DateTime.now);
         const { getSettings } = q as ClaudeSettingsQuery;
         const [usageResult, settingsResult] = yield* Effect.all(
@@ -562,7 +576,7 @@ const probeClaudeCapabilities = (
                     new ClaudeCapabilitiesProbeSdkError({ operation: "usage", cause }),
                 }).pipe(Effect.timeout(DEFAULT_TIMEOUT_MS), Effect.result)
               : Effect.undefined,
-            includeStatus && getSettings
+            getSettings
               ? Effect.tryPromise({
                   try: () => getSettings.call(q),
                   catch: (cause) =>
@@ -598,7 +612,8 @@ const probeClaudeCapabilities = (
           apiKeySource: account?.apiKeySource,
           apiProvider: account?.apiProvider,
           slashCommands: parseClaudeInitializationCommands(init.commands),
-          ...(init.models?.length ? { models: init.models } : {}),
+          ...(init.models ? { models: init.models } : {}),
+          ...(graceMs > 0 ? { gatewayDiscoveryPending: true } : {}),
           ...(usage ? { usage, usageCheckedAt } : {}),
           ...(effortCapSources ? { effortCapSources } : {}),
         } satisfies ClaudeCapabilitiesProbe;
@@ -642,6 +657,8 @@ export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnaps
   machineSnapshot: ServerProvider,
   cwd: string,
   environment?: NodeJS.ProcessEnv,
+  catalog: ClaudeModelCatalog = BUNDLED_CLAUDE_MODEL_CATALOG,
+  recordRoutes?: (models: ReadonlyArray<ClaudeModelInfo>, cwd: string) => Effect.Effect<void>,
 ): Effect.fn.Return<ProviderWorkspaceSnapshot, never, FileSystem.FileSystem | Path.Path> {
   if (!claudeSettings.enabled) return machineSnapshot;
   const skills = yield* discoverClaudeSkills(claudeSettings, cwd, environment);
@@ -653,6 +670,18 @@ export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnaps
     : undefined;
   const capabilities =
     probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
+  const scoped = capabilities?.models
+    ? claudeModelsFromProbe(
+        catalog,
+        resolveClaudeModelsForVersion(catalog, machineSnapshot.version),
+        claudeSettings,
+        capabilities,
+      )
+    : undefined;
+  if (capabilities?.models && recordRoutes) yield* recordRoutes(capabilities.models, cwd);
+  const modelsPending =
+    cwdExists &&
+    (!capabilities || (capabilities.gatewayDiscoveryPending && !scoped?.hasReportedModels));
   return {
     ...machineSnapshot,
     skills,
@@ -661,6 +690,10 @@ export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnaps
       ...(capabilities?.slashCommands ?? []),
     ]),
     slashCommandsPending: cwdExists && !capabilities,
+    ...(scoped && !Equal.equals(scoped.models, machineSnapshot.models)
+      ? { workspaceModels: scoped.models }
+      : {}),
+    ...(modelsPending ? { workspaceModelsPending: true } : {}),
   };
 });
 
@@ -787,18 +820,11 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
   const probeFailure =
     probeResult && Result.isFailure(probeResult) ? probeResult.failure : undefined;
-  const reportedModels = claudeReportedModels(
+  const { models, hasReportedModels } = claudeModelsFromProbe(
     modelCatalog,
-    claudeSettings.customModels,
-    capabilities?.models,
-  );
-  const models = capClaudeCatalogEffort(
-    modelCatalog,
-    claudeProviderModels(
-      [...resolveClaudeModelsForVersion(modelCatalog, parsedVersion), ...reportedModels],
-      claudeSettings.customModels,
-    ),
-    capabilities?.effortCapSources ?? [],
+    resolveClaudeModelsForVersion(modelCatalog, parsedVersion),
+    claudeSettings,
+    capabilities,
   );
   const skills = yield* discoverClaudeSkills(claudeSettings, cwd, resolvedEnvironment);
   const slashCommands = [COMPACT_SLASH_COMMAND, ...(capabilities?.slashCommands ?? [])];
@@ -912,7 +938,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
   });
   // Claude Code lists gateway models only while its one gateway cache holds this base URL, and
   // then all of them, so a list without any may lack this gateway's models.
-  return reportedModels.length === 0 ? { ...provider, modelsIncomplete: true } : provider;
+  return hasReportedModels ? provider : { ...provider, modelsIncomplete: true };
 });
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);

@@ -58,6 +58,8 @@ import {
   type CodexResetCreditsSummary,
 } from "./codexUsageLimits.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import type { ProviderCatalog } from "@t3tools/provider-core/server/ModelCatalog";
+import { applyCodexModelCatalog } from "./codexModelCatalog.ts";
 import packageJson from "../../package.json" with { type: "json" };
 const isCodexAppServerSpawnError = Schema.is(CodexErrors.CodexAppServerSpawnError);
 
@@ -156,6 +158,7 @@ const CODEX_PRESENTATION = {
 
 export interface CodexAppServerProviderSnapshot {
   readonly account: CodexSchema.V2GetAccountResponse;
+  readonly configuredModel?: string | undefined;
   readonly endpoint?: string | undefined;
   readonly nativeUsage?: boolean;
   readonly rateLimits?: CodexRateLimitsProbe;
@@ -358,10 +361,21 @@ function parseCodexModelListResponse(
 
 export function applyPreferredCodexDefaultModel(
   models: ReadonlyArray<ServerProviderModel>,
+  configuredModel?: string,
 ): ReadonlyArray<ServerProviderModel> {
-  const preferredSlug = PREFERRED_DEFAULT_CODEX_MODELS.flatMap((slug) =>
-    models.filter((model) => !model.isCustom && codexModelFamily(model.slug) === slug),
-  )[0]?.slug;
+  const configured = configuredModel?.trim();
+  // Codex may accept a gateway model from config/read that it omits from model/list.
+  if (configured && !models.some((model) => model.slug === configured)) {
+    models = [
+      ...models,
+      { slug: configured, name: configured, isCustom: false, capabilities: null },
+    ];
+  }
+  const preferredSlug =
+    configured ||
+    PREFERRED_DEFAULT_CODEX_MODELS.flatMap((slug) =>
+      models.filter((model) => !model.isCustom && codexModelFamily(model.slug) === slug),
+    )[0]?.slug;
   if (!preferredSlug) {
     return models;
   }
@@ -811,6 +825,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
   const cyberAccess = Option.getOrUndefined(decodeCodexCyberAccessConfig(config));
   return {
     account: accountResponse,
+    configuredModel: config?.model?.trim() || undefined,
     endpoint: config ? codexCustomEndpoint(config) : undefined,
     nativeUsage,
     ...(rateLimits ? { rateLimits } : {}),
@@ -884,7 +899,7 @@ export const probeCodexSkillsForCwd = Effect.fn("probeCodexSkillsForCwd")(functi
 const CODEX_SKILLS_HELPER_IDLE_TTL = "30 seconds";
 
 /** Reuses one app-server per launch identity; each read passes its cwd and rescans from disk. */
-export const makeCodexSkillsProbe = Effect.fn("makeCodexSkillsProbe")(function* () {
+export const makeCodexWorkspaceProbe = Effect.fn("makeCodexWorkspaceProbe")(function* () {
   const helpers = yield* RcMap.make({
     lookup: (launch: {
       readonly binaryPath: string;
@@ -897,7 +912,7 @@ export const makeCodexSkillsProbe = Effect.fn("makeCodexSkillsProbe")(function* 
       ),
     idleTimeToLive: CODEX_SKILLS_HELPER_IDLE_TTL,
   });
-  return Effect.fn("CodexSkillsProbe.probe")(function* (input: {
+  return Effect.fn("CodexWorkspaceProbe.probe")(function* (input: {
     readonly binaryPath: string;
     readonly homePath?: string;
     readonly launchArgs?: string;
@@ -914,14 +929,27 @@ export const makeCodexSkillsProbe = Effect.fn("makeCodexSkillsProbe")(function* 
       (key) => !Equal.equals(key, launch),
     );
     yield* Effect.forEach(stale, (key) => RcMap.invalidate(helpers, key), { discard: true });
-    const skillsResponse = yield* RcMap.get(helpers, launch).pipe(
-      Effect.flatMap((client) => client.request("skills/list", { cwds: [cwd], forceReload: true })),
+    return yield* RcMap.get(helpers, launch).pipe(
+      Effect.flatMap((client) =>
+        Effect.all(
+          {
+            skills: client
+              .request("skills/list", { cwds: [cwd], forceReload: true })
+              .pipe(Effect.map((response) => parseCodexSkillsListResponse(response, cwd))),
+            configuredModel: client.request("config/read", { includeLayers: false, cwd }).pipe(
+              Effect.map((response) => response.config.model?.trim() || undefined),
+              Effect.timeout(CODEX_CONFIG_PROBE_TIMEOUT_MS),
+              Effect.orElseSucceed(() => undefined),
+            ),
+          },
+          { concurrency: "unbounded" },
+        ),
+      ),
       Effect.scoped,
       // RcMap keeps a failed spawn, and a dead helper keeps failing; drop it so the retry respawns.
       Effect.onError(() => RcMap.invalidate(helpers, launch)),
       Effect.retry({ times: 1 }),
     );
-    return parseCodexSkillsListResponse(skillsResponse, cwd);
   });
 });
 
@@ -1026,6 +1054,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   > = probeCodexAppServerProvider,
   environment?: NodeJS.ProcessEnv,
   managedAuth?: ServerProvider["auth"],
+  catalog?: ProviderCatalog,
 ): Effect.fn.Return<
   ServerProviderDraft,
   ServerSettingsError,
@@ -1034,12 +1063,25 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   const resolvedEnvironment = providerProbeEnvironment(environment ?? process.env);
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   const emptyModels = emptyCodexModelsFromSettings(codexSettings);
+  const provider = (
+    input: Omit<
+      Parameters<typeof buildServerProvider>[0],
+      "presentation" | "enabled" | "checkedAt"
+    >,
+    configuredModel?: string,
+  ) =>
+    applyCodexModelCatalog(
+      buildServerProvider({
+        ...input,
+        presentation: CODEX_PRESENTATION,
+        enabled: codexSettings.enabled,
+        checkedAt,
+      }),
+      catalog && configuredModel ? { ...catalog, defaultChatModel: configuredModel } : catalog,
+    );
 
   if (!codexSettings.enabled) {
-    return buildServerProvider({
-      presentation: CODEX_PRESENTATION,
-      enabled: false,
-      checkedAt,
+    return provider({
       models: emptyModels,
       skills: [],
       probe: {
@@ -1083,10 +1125,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
           environment: resolvedEnvironment,
         })
       : null;
-    return buildServerProvider({
-      presentation: CODEX_PRESENTATION,
-      enabled: codexSettings.enabled,
-      checkedAt,
+    return provider({
       models: emptyModels,
       skills: [],
       probe: {
@@ -1105,10 +1144,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   }
 
   if (Option.isNone(probeResult.success)) {
-    return buildServerProvider({
-      presentation: CODEX_PRESENTATION,
-      enabled: codexSettings.enabled,
-      checkedAt,
+    return provider({
       models: emptyModels,
       skills: [],
       probe: {
@@ -1148,45 +1184,47 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
             checkedAt,
           });
 
-  return buildServerProvider({
-    presentation: CODEX_PRESENTATION,
-    enabled: codexSettings.enabled,
-    checkedAt,
-    models: pipe(
-      appendCustomCodexModels(snapshot.models ?? [], codexSettings.customModels),
-      applyPreferredCodexDefaultModel,
-      (models) => applyConfiguredCodexServiceTier(models, snapshot.serviceTier),
-      (models) => applyConfiguredCodexCyberAccess(models, snapshot),
-    ),
-    skills: snapshot.skills,
-    slashCommands: [
-      COMPACT_SLASH_COMMAND,
-      {
-        name: "goal",
-        description: "Set a goal Codex keeps working toward until it is done",
-        input: { hint: "Objective, or pause, resume, clear" },
+  const configuredModel = managedAuth ? undefined : snapshot.configuredModel;
+  return provider(
+    {
+      models: pipe(
+        appendCustomCodexModels(snapshot.models ?? [], codexSettings.customModels),
+        (models) => applyPreferredCodexDefaultModel(models, configuredModel),
+        (models) => applyConfiguredCodexServiceTier(models, snapshot.serviceTier),
+        (models) => applyConfiguredCodexCyberAccess(models, snapshot),
+      ),
+      skills: snapshot.skills,
+      slashCommands: [
+        COMPACT_SLASH_COMMAND,
+        {
+          name: "goal",
+          description: "Set a goal Codex keeps working toward until it is done",
+          input: { hint: "Objective, or pause, resume, clear" },
+        },
+        {
+          name: "feedback",
+          description: "Send this thread and Codex logs to OpenAI",
+          input: { hint: "Describe the issue (optional)" },
+        },
+      ],
+      probe: {
+        installed: true,
+        version: snapshot.version ?? null,
+        status:
+          snapshot.models === undefined && !configuredModel ? "warning" : accountStatus.status,
+        auth: snapshot.endpoint
+          ? { ...accountStatus.auth, endpoint: snapshot.endpoint }
+          : accountStatus.auth,
+        ...(accountStatus.message
+          ? { message: accountStatus.message }
+          : snapshot.models === undefined && !configuredModel
+            ? { message: "Codex did not return its model catalog in time." }
+            : {}),
+        ...(managedAuth ? {} : { usageLimits }),
       },
-      {
-        name: "feedback",
-        description: "Send this thread and Codex logs to OpenAI",
-        input: { hint: "Describe the issue (optional)" },
-      },
-    ],
-    probe: {
-      installed: true,
-      version: snapshot.version ?? null,
-      status: snapshot.models === undefined ? "warning" : accountStatus.status,
-      auth: snapshot.endpoint
-        ? { ...accountStatus.auth, endpoint: snapshot.endpoint }
-        : accountStatus.auth,
-      ...(accountStatus.message
-        ? { message: accountStatus.message }
-        : snapshot.models === undefined
-          ? { message: "Codex did not return its model catalog in time." }
-          : {}),
-      ...(managedAuth ? {} : { usageLimits }),
     },
-  });
+    configuredModel,
+  );
 });
 
 export { makePendingCodexProvider };

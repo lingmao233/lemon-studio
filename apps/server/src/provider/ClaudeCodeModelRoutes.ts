@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Keep only a digest of model-affecting settings in the route cache.
+import * as NodeCrypto from "node:crypto";
 import {
   type ModelInfo as ClaudeModelInfo,
   resolveSettings as resolveClaudeSettings,
@@ -8,6 +10,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 
 import { claudeLocalSettingsDirectory } from "./Drivers/ClaudeHome.ts";
 import { type ClaudeModelCatalog, withClaudeCodeModelRoutes } from "./ClaudeModelCatalog.ts";
@@ -25,13 +28,14 @@ const MODEL_SETTINGS_ENV_PREFIXES = [
 function claudeModelSettingsKey(settings: ClaudeSdkSettings): string {
   const sortedEntries = (record: Readonly<Record<string, string | undefined>> | undefined) =>
     Object.entries(record ?? {}).toSorted(([a], [b]) => a.localeCompare(b));
-  return JSON.stringify([
+  const serialized = JSON.stringify([
     settings.availableModels ?? null,
     sortedEntries(settings.modelOverrides),
     sortedEntries(settings.env).filter(([name]) =>
       MODEL_SETTINGS_ENV_PREFIXES.some((prefix) => name.startsWith(prefix)),
     ),
   ]);
+  return NodeCrypto.createHash("sha256").update(serialized).digest("hex");
 }
 
 const NO_MODEL_SETTINGS_KEY = claudeModelSettingsKey({});
@@ -72,6 +76,10 @@ export const resolveClaudeModelSettingsKey = Effect.fn("resolveClaudeModelSettin
 });
 
 type ReportedModel = Pick<ClaudeModelInfo, "value" | "resolvedModel">;
+type Report = {
+  readonly models: ReadonlyArray<ReportedModel>;
+  readonly settingsKey: string | undefined;
+};
 
 /**
  * Claude Code's reported model ids, applied to a turn only where its cwd resolves model settings
@@ -82,15 +90,20 @@ export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(
   probeCwd: string,
 ) {
   const firstProbeSettled = yield* Deferred.make<void>();
-  const reported = yield* Ref.make<{
-    readonly models: ReadonlyArray<ReportedModel>;
-    readonly settingsKey: string | undefined;
-  }>({ models: [], settingsKey: undefined });
+  const reported = yield* Ref.make<Report>({ models: [], settingsKey: undefined });
+  const workspaces = new Map<string, Report>();
   return {
     record: Effect.fn("ClaudeCodeModelRoutes.record")(function* (
       models: ReadonlyArray<ReportedModel>,
+      cwd?: string,
     ) {
-      yield* Ref.set(reported, { models, settingsKey: yield* settingsKey(probeCwd) });
+      const report = { models, settingsKey: yield* settingsKey(cwd ?? probeCwd) };
+      if (!cwd) return yield* Ref.set(reported, report);
+      const path = normalizeProjectPathForComparison(cwd);
+      workspaces.delete(path);
+      workspaces.set(path, report);
+      const oldest = workspaces.keys().next();
+      if (workspaces.size > 16 && !oldest.done) workspaces.delete(oldest.value);
     }),
     settle: Deferred.succeed(firstProbeSettled, undefined).pipe(Effect.asVoid),
     route: Effect.fn("ClaudeCodeModelRoutes.route")(function* (
@@ -105,12 +118,16 @@ export const makeClaudeCodeModelRoutes = Effect.fn("makeClaudeCodeModelRoutes")(
         Effect.andThen(Deferred.succeed(firstProbeSettled, undefined)),
       );
       if (claudeModelSettingsKey(launchSettings ?? {}) !== NO_MODEL_SETTINGS_KEY) return base;
-      const { models, settingsKey: probeKey } = yield* Ref.get(reported);
-      const routed = withClaudeCodeModelRoutes(base, models);
-      // Project settings can point an alias at another model, so routes hold only where the
-      // cwd resolves the same model settings as the probe's.
-      if (routed === base || probeKey === undefined) return base;
-      return (yield* settingsKey(cwd)) === probeKey ? routed : base;
+      const workspace = cwd ? workspaces.get(normalizeProjectPathForComparison(cwd)) : undefined;
+      const machine = yield* Ref.get(reported);
+      const workspaceRoute = workspace ? withClaudeCodeModelRoutes(base, workspace.models) : base;
+      const machineRoute = withClaudeCodeModelRoutes(base, machine.models);
+      if (workspaceRoute === base && machineRoute === base) return base;
+      // A workspace can change its relay or alias mapping after the picker opened.
+      const currentKey = yield* settingsKey(cwd);
+      if (currentKey === undefined) return base;
+      if (workspace?.settingsKey === currentKey) return workspaceRoute;
+      return machine.settingsKey === currentKey ? machineRoute : base;
     }),
   };
 });

@@ -13073,5 +13073,9 @@
   "cf0d9de53ed45a98": "Utiliser le dossier du projet actuel",
   "55ef3baabf84c5ea": "Discussion avec un seul modèle",
   "65634a52dcb1e229": "Ajoutez le dossier de cet arbre de travail en tant que projet pour y lancer une collaboration.",
-  "6d93d8fdbf630fe5": "Paramètres de collaboration"
+  "6d93d8fdbf630fe5": "Paramètres de collaboration",
+  "40b3b88146cda930": "Utilisez un identifiant enregistré dans DSH ou apiKeyEnv pour ce modèle. Si votre passerelle exige des en-têtes personnalisés ou une URL contenant des identifiants, configurez le modèle dans le profil ACP de DSH, puis actualisez ce fournisseur.",
+  "50ae9e63a8ea1e59": "Weave n’a pas pu lire les paramètres de modèle enregistrés dans DSH. Vérifiez le profil DSH actif ou configurez le modèle dans le profil ACP de DSH, puis actualisez ce fournisseur.",
+  "01c09d6c315ad85e": "Ce modèle ne fournit aucun niveau de raisonnement.",
+  "93b5ab701b84a8fd": "Dans DeepSeek Harness, ouvrez Paramètres → Modèles, dépliez ce modèle et configurez ses niveaux de raisonnement. Actualisez ensuite le fournisseur dans Weave."
 }

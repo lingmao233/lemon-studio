@@ -44,6 +44,8 @@ To use the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) 
 
 ## OpenRouter and local routers
 
+In Weave Studio, the decision and execution pickers list the models Claude Code reports for the selected project. A project can have a different set of gateway models from another checkout. Refresh the Claude instance after editing its settings, then reopen the picker to select the model by name.
+
 Create a separate Claude instance with its own config directory (e.g. `~/.claude_openrouter`, after running `/logout` if it had a cached Anthropic login) and set **Environment variables**:
 
 | Variable               | Value                                    |

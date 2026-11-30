@@ -46,6 +46,16 @@ describe("getProviderSummary", () => {
     });
   });
 
+  it("explains how to keep a DSH gateway's custom authorization settings", () => {
+    const { detail } = getProviderSummary({
+      ...provider,
+      status: "error",
+      message: "DSH model settings could not be inherited safely.",
+    });
+    expect(detail).toContain("custom headers");
+    expect(detail).toContain("DSH’s ACP profile");
+  });
+
   it("keeps authentication failures actionable when their provider status is error", () => {
     expect(
       getProviderSummary({

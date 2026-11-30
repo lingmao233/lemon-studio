@@ -3201,8 +3201,16 @@ it.effect("starting Weave requires both test execution and agent operation permi
     const payload = {
       project: "/workspace/example",
       goal: "Handle empty input",
-      planner: { instanceId: ProviderInstanceId.make("codex"), model: "planner-model" },
-      worker: { instanceId: ProviderInstanceId.make("deepseek-harness"), model: "worker-model" },
+      planner: {
+        instanceId: ProviderInstanceId.make("codex"),
+        model: "planner-model",
+        options: [{ id: "reasoningEffort", value: "high" }],
+      },
+      worker: {
+        instanceId: ProviderInstanceId.make("deepseek-harness"),
+        model: '["ds","deepseek-flash"]',
+        options: [{ id: "reasoning_effort", value: "low" }],
+      },
       testPreset: "node-test" as const,
       maxRounds: 3,
     };

@@ -15,6 +15,8 @@ Connect during onboarding or in **Settings → Providers** (select your target e
 
 Run `codex login` on the environment's machine, then add a Codex instance in **Settings → Providers** via **Configure manually**. See [provider setup](./install.md#providers) for installation details.
 
+If your Codex CLI already uses a third-party endpoint, use a manually configured instance with the same Codex home and environment variables. Refresh the provider after changing its configuration. Weave includes the active model ID reported by Codex even when the CLI's model catalog omits it. Model requests use the provider and credentials configured in that Codex instance.
+
 If provider status checks time out on a slower machine, set `T3CODE_CODEX_PROBE_TIMEOUT_MS=60000` in the server environment and restart. See [Provider check timeouts](./install.md#provider-check-timeouts).
 
 ## Use multiple accounts

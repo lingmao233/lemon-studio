@@ -1,7 +1,7 @@
 # Build on x64 Windows with the repository's pinned Node, pnpm and workspace dependencies.
 [CmdletBinding()]
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.5',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.6',
     [string]$OutputDirectory,
     [string]$CacheDirectory = (Join-Path $env:LOCALAPPDATA 'WeaveStudio/packaging-cache'),
     [string]$MinGitArchive

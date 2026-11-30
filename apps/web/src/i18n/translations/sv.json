@@ -13080,5 +13080,9 @@
   "cf0d9de53ed45a98": "Använd aktuell projektmapp",
   "55ef3baabf84c5ea": "Chatt med en modell",
   "65634a52dcb1e229": "Lägg till arbetskatalogen som ett projekt för att starta ett samarbete här.",
-  "6d93d8fdbf630fe5": "Inställningar för samarbete"
+  "6d93d8fdbf630fe5": "Inställningar för samarbete",
+  "40b3b88146cda930": "Använd sparade inloggningsuppgifter i DSH eller apiKeyEnv för modellen. Om din gateway kräver egna HTTP-huvuden eller en URL med inloggningsuppgifter, ställ in modellen i DSH:s ACP-profil och uppdatera leverantören.",
+  "50ae9e63a8ea1e59": "Weave kunde inte läsa de sparade modellinställningarna i DSH. Kontrollera den aktiva DSH-profilen eller ställ in modellen i DSH:s ACP-profil och uppdatera leverantören.",
+  "01c09d6c315ad85e": "Modellen rapporterar inga tillgängliga resonemangsnivåer.",
+  "93b5ab701b84a8fd": "Öppna Inställningar → Modeller i DeepSeek Harness, expandera modellen och ställ in dess resonemangsnivåer. Uppdatera sedan leverantören i Weave."
 }

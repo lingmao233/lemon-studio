@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
+import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ModelSelection } from "@t3tools/contracts";
+import { resolveSelectableModel } from "@t3tools/shared/model";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
@@ -22,7 +24,7 @@ import { providerInstanceEntriesFor, isProviderInstancePickerReady } from "../..
 import { useProjects } from "../../state/entities";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { ProviderModelPicker } from "../chat/ProviderModelPicker";
+import { useProviderWorkspaceSnapshotRefresh } from "../chat/useProviderWorkspaceSnapshotRefresh";
 import { scheduledTaskDefaultModel } from "../settings/scheduledTasksSettings.logic";
 import { Button } from "../ui/button";
 import {
@@ -41,9 +43,9 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { TEST_PRESETS } from "./weaveCanvas.logic";
+import { resolveWeaveRoleModel, WeaveRoleModelPicker } from "./WeaveRoleModelPicker";
 
 type TestPreset = keyof typeof TEST_PRESETS;
-type RoleSelection = Pick<ModelSelection, "model" | "instanceId">;
 
 interface StartProps {
   environmentId: EnvironmentId;
@@ -53,7 +55,7 @@ interface StartProps {
 interface ChatProps extends StartProps {
   initialProjectId?: string | null;
   workspaceRoot?: string | null;
-  initialPlanner?: RoleSelection | null;
+  initialPlanner?: ModelSelection | null;
   goal: string;
   onGoalChange: (goal: string) => void;
   blockedReason?: string | null;
@@ -83,7 +85,7 @@ function WeaveStartForm(
     (project) => project.environmentId === environmentId && project.archivedAt == null,
   );
   const settings = useEnvironmentSettings(environmentId);
-  const providers =
+  const machineProviders =
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
   const allowed = useAtomValue(serverEnvironment.startWeaveRun.permissionAtom(environmentId));
   const start = useAtomCommand(serverEnvironment.startWeaveRun, {
@@ -94,8 +96,8 @@ function WeaveStartForm(
   const [dialogGoal, setDialogGoal] = useState("");
   const goal = chat?.goal ?? dialogGoal;
   const setGoal = chat?.onGoalChange ?? setDialogGoal;
-  const [planChoice, setPlanChoice] = useState<RoleSelection | null>(null);
-  const [workChoice, setWorkChoice] = useState<RoleSelection | null>(null);
+  const [planChoice, setPlanChoice] = useState<ModelSelection | null>(null);
+  const [workChoice, setWorkChoice] = useState<ModelSelection | null>(null);
   const [test, setTest] = useState<TestPreset>("node-test");
   const [rounds, setRounds] = useState("6");
   const [error, setError] = useState<string | null>(null);
@@ -115,17 +117,54 @@ function WeaveStartForm(
     (checkout && !project
       ? gt("Add this worktree folder as a project to run a collaboration here.")
       : null);
+  const cwd = project?.workspaceRoot ?? chat?.workspaceRoot ?? null;
+  const providers = resolveProvidersForCwd(machineProviders, cwd);
   const entries = providerInstanceEntriesFor(providers, settings, project?.id ?? null);
-  const fallback = scheduledTaskDefaultModel(settings, project ?? null, entries);
-  const ready = (selection: RoleSelection | null) =>
-    selection !== null &&
-    selection.model.trim() !== "" &&
-    entries.some(
-      (entry) => entry.instanceId === selection.instanceId && isProviderInstancePickerReady(entry),
+  const options = getCustomModelOptionsByInstance(settings, providers);
+  const ready = (selection: ModelSelection | null) => {
+    const entry = entries.find((candidate) => candidate.instanceId === selection?.instanceId);
+    return Boolean(
+      entry &&
+      isProviderInstancePickerReady(entry) &&
+      resolveSelectableModel(
+        entry.driverKind,
+        selection?.model,
+        options.get(entry.instanceId) ?? [],
+      ),
     );
+  };
+  const preferred = scheduledTaskDefaultModel(settings, project ?? null, entries);
+  const fallback = ready(preferred)
+    ? preferred
+    : (entries
+        .filter(isProviderInstancePickerReady)
+        .map((entry) => {
+          const available = (options.get(entry.instanceId) ?? []).filter(
+            (model) => !model.isLegacy,
+          );
+          const model = available.find((option) => option.isDefault) ?? available[0];
+          return model ? { instanceId: entry.instanceId, model: model.slug } : null;
+        })
+        .find((selection) => selection !== null) ?? null);
   const initialPlanner = chat?.initialPlanner ?? null;
-  const planner = planChoice ?? (ready(initialPlanner) ? initialPlanner : fallback);
-  const worker = workChoice ?? fallback;
+  const planRole = resolveWeaveRoleModel(
+    planChoice ?? (ready(initialPlanner) ? initialPlanner : fallback),
+    entries,
+    planChoice?.options,
+  );
+  const workRole = resolveWeaveRoleModel(workChoice ?? fallback, entries, workChoice?.options);
+  const planner = planRole.selection;
+  const worker = workRole.selection;
+  useProviderWorkspaceSnapshotRefresh({
+    environmentId,
+    gitCwd: cwd,
+    instanceId: planner?.instanceId,
+  });
+  useProviderWorkspaceSnapshotRefresh({
+    environmentId,
+    gitCwd: cwd,
+    instanceId: worker?.instanceId,
+  });
   const maxRounds = Number(rounds);
   const valid =
     allowed &&
@@ -148,8 +187,8 @@ function WeaveStartForm(
     const payload = {
       project: project.workspaceRoot,
       goal: goal.trim(),
-      planner: { instanceId: planner.instanceId, model: planner.model },
-      worker: { instanceId: worker.instanceId, model: worker.model },
+      planner,
+      worker,
       testPreset: test,
       maxRounds,
     };
@@ -167,34 +206,24 @@ function WeaveStartForm(
   };
   const modelPicker = (
     label: string,
-    selection: RoleSelection | null,
-    change: (next: RoleSelection) => void,
-  ) => {
-    const instanceId = selection?.instanceId ?? entries.find((entry) => entry.enabled)?.instanceId;
-    return instanceId ? (
-      <ProviderModelPicker
-        environmentId={environmentId}
-        workspaceCwd={project?.workspaceRoot ?? chat?.workspaceRoot ?? null}
-        {...(chat ? ({ size: "xs", triggerClassName: "max-w-full" } as const) : {})}
-        activeInstanceId={instanceId}
-        model={selection?.model ?? ""}
-        lockedProvider={null}
-        instanceEntries={entries}
-        modelOptionsByInstance={getCustomModelOptionsByInstance(
-          settings,
-          providers,
-          selection?.instanceId,
-          selection?.model,
-        )}
-        isComposerOwned={false}
-        triggerAriaLabel={label}
-        disabled={busy}
-        onInstanceModelChange={(id, model) => change({ instanceId: id, model })}
-      />
-    ) : (
-      <span className="text-xs text-muted-foreground">{gt("No providers available")}</span>
-    );
-  };
+    role: typeof planRole,
+    change: (next: ModelSelection) => void,
+  ) => (
+    <WeaveRoleModelPicker
+      role={role}
+      providerConfig={
+        role.entry ? settings.providerInstances[role.entry.instanceId]?.config : undefined
+      }
+      onChange={change}
+      compact={Boolean(chat)}
+      environmentId={environmentId}
+      workspaceCwd={cwd}
+      instanceEntries={entries}
+      modelOptionsByInstance={options}
+      triggerAriaLabel={label}
+      disabled={busy}
+    />
+  );
   const projectField = (
     <div className="space-y-1.5">
       <Label htmlFor={id + "-project"}>{gt("Project")}</Label>
@@ -249,7 +278,7 @@ function WeaveStartForm(
           <GitBranchIcon className={cn("text-info-foreground", chat ? "size-3" : "size-4")} />
           {chat ? gt("Planning model") : gt("Planner")}
         </div>
-        {modelPicker(gt("Planning model"), planner, setPlanChoice)}
+        {modelPicker(gt("Planning model"), planRole, setPlanChoice)}
       </div>
       <div className={cn("min-w-0", !chat && "space-y-2 rounded-lg border p-3")}>
         <div
@@ -261,7 +290,7 @@ function WeaveStartForm(
           <FileCode2Icon className={cn("text-guest-foreground", chat ? "size-3" : "size-4")} />
           {chat ? gt("Execution model") : gt("Worker")}
         </div>
-        {modelPicker(gt("Execution model"), worker, setWorkChoice)}
+        {modelPicker(gt("Execution model"), workRole, setWorkChoice)}
       </div>
     </div>
   );

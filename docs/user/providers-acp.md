@@ -26,6 +26,16 @@ Credentials stay in the agent's own store; changing a shared login stops running
 
 ## Models, commands, and native sessions
 
+Weave Studio uses the models the agent advertises for the selected project in both the decision and execution pickers. After editing a native configuration, refresh the instance under **Settings → Providers** and reopen the picker.
+
+### DeepSeek Harness model settings
+
+In DeepSeek Harness Desktop, save your provider URL, model ID and credential in **Settings → Models**. The default Weave DSH launch uses the desktop model settings when it finds the desktop runtime. For a standalone DSH CLI it looks first in the web profile. If the preferred profile contains no model routes, it checks the other profile. DSH supplies the resulting model list and resolves its saved credential or the environment variable named in `apiKeyEnv` when it makes a request. [DSH provider configuration](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/providers.zh.md)
+
+If you already configured model routes in DSH’s ACP or global profile, or set custom DSH launch arguments in Weave, DSH uses that configuration directly. For advanced configurations such as static authorization headers or a URL containing credentials or query parameters, configure the route in DSH’s ACP profile and refresh the provider in Weave.
+
+### Other ACP features
+
 - **Models & options**: Reported automatically by the agent in the model picker. Add unlisted model IDs under **Custom models**.
 - **Commands & skills**: Agent slash commands appear under **Provider** in `/`; `$`-prefixed commands appear in the `$` skill menu.
 - **Native sessions**: When supported by the agent, expand its provider card, choose a project, and select **List sessions** to import existing sessions into T3 Code threads.

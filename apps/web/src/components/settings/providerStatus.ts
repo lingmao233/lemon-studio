@@ -28,6 +28,20 @@ export const PROVIDER_STATUS_STYLES = {
 export type ProviderStatusKey = keyof typeof PROVIDER_STATUS_STYLES;
 
 export function providerDiagnosticMessage(message: string, resolve: MessageResolver): string {
+  if (message.startsWith("DSH model settings could not be inherited safely.")) {
+    return resolve(
+      msg(
+        "Use a saved DSH credential or apiKeyEnv for this model. If your gateway needs custom headers or a URL containing credentials, configure the model in DSH’s ACP profile, then refresh this provider.",
+      ),
+    );
+  }
+  if (message.startsWith("The saved DSH model settings could not be read.")) {
+    return resolve(
+      msg(
+        "Weave could not read the saved DSH model settings. Check the active DSH profile or configure the model in DSH’s ACP profile, then refresh this provider.",
+      ),
+    );
+  }
   if (message.startsWith("DeepSeek Harness was not found.")) {
     return resolve(
       msg(
@@ -87,12 +101,11 @@ export function getProviderSummary(
         resolve(msg("This provider is installed but disabled for new sessions in T3 Code.")),
     };
   }
+  const detail = provider.message && providerDiagnosticMessage(provider.message, resolve);
   if (!provider.installed) {
     return {
       headline: resolve(msg("Not found", { $context: "provider status, CLI is missing" })),
-      detail: provider.message
-        ? providerDiagnosticMessage(provider.message, resolve)
-        : resolve(msg("CLI not detected on PATH.")),
+      detail: detail || resolve(msg("CLI not detected on PATH.")),
     };
   }
   if (provider.auth.status === "unauthenticated") {
@@ -101,27 +114,27 @@ export function getProviderSummary(
       headline: authLabel
         ? resolve(msg("Not authenticated · {method}", { method: authLabel }))
         : resolve(msg("Not authenticated")),
-      detail: provider.message ?? null,
+      detail: detail ?? null,
     };
   }
   if (isAntigravitySignInUnchecked(provider)) {
     return {
       headline: resolve(msg("Installed · Sign-in not checked")),
-      detail: provider.message ?? null,
+      detail: detail ?? null,
     };
   }
   if (provider.status === "warning") {
     return {
       headline: resolve(msg("Needs attention")),
       detail:
-        provider.message ??
+        detail ??
         resolve(msg("The provider is installed, but the server could not fully verify it.")),
     };
   }
   if (provider.status === "error") {
     return {
       headline: resolve(msg("Unavailable", { $context: "provider status" })),
-      detail: provider.message ?? resolve(msg("The provider failed its startup checks.")),
+      detail: detail ?? resolve(msg("The provider failed its startup checks.")),
     };
   }
   if (provider.auth.status === "authenticated") {
@@ -130,12 +143,12 @@ export function getProviderSummary(
       headline: authLabel
         ? resolve(msg("Authenticated · {method}", { method: authLabel }))
         : resolve(msg("Authenticated")),
-      detail: provider.message ?? null,
+      detail: detail ?? null,
     };
   }
   return {
     headline: resolve(msg("Available", { $context: "provider status" })),
-    detail: provider.message ?? null,
+    detail: detail ?? null,
   };
 }
 

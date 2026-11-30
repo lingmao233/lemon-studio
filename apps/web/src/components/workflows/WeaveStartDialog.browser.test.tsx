@@ -21,7 +21,8 @@ const environmentId = EnvironmentId.make("local");
 const instanceId = ProviderInstanceId.make("codex");
 const prior = { instanceId, model: "reasoner" };
 const workerInstanceId = ProviderInstanceId.make("claudeAgent");
-const state = vi.hoisted(() => ({ start: vi.fn(), workflowsEnabled: true }));
+const dshInstanceId = ProviderInstanceId.make("dsh-local");
+const state = vi.hoisted(() => ({ start: vi.fn(), refresh: vi.fn(), workflowsEnabled: true }));
 const allowed = Atom.make(true);
 const codex: ServerProvider = {
   instanceId,
@@ -33,7 +34,24 @@ const codex: ServerProvider = {
   auth: { status: "authenticated" },
   checkedAt: "2026-11-01T00:00:00.000Z",
   models: [
-    { slug: "reasoner", name: "Planning model A", isCustom: false, capabilities: null },
+    {
+      slug: "reasoner",
+      name: "Planning model A",
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          {
+            id: "reasoningEffort",
+            label: "Reasoning",
+            type: "select",
+            options: [
+              { id: "low", label: "Low", isDefault: true },
+              { id: "high", label: "High" },
+            ],
+          },
+        ],
+      },
+    },
     { slug: "builder", name: "Builder default", isCustom: false, capabilities: null },
   ],
   slashCommands: [],
@@ -43,10 +61,63 @@ const providers = Atom.make<ReadonlyArray<ServerProvider>>([
   codex,
   {
     ...codex,
+    instanceId: dshInstanceId,
+    driver: ProviderDriverKind.make("acpRegistry"),
+    displayName: "DeepSeek Harness",
+    models: [],
+    workspaceSnapshots: [
+      {
+        cwd: "/project",
+        checkedAt: codex.checkedAt,
+        skills: [],
+        slashCommands: [],
+        models: [
+          { slug: "deepseek-flash", name: "DeepSeek Flash", isCustom: false, capabilities: null },
+          {
+            slug: "relay/coder",
+            name: "Relay coder",
+            isCustom: false,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "llm.pi.depth",
+                  label: "Thought level",
+                  type: "select",
+                  role: "reasoning",
+                  options: [
+                    { id: "dsh-balanced", label: "Balanced" },
+                    { id: "dsh-deep", label: "Deep" },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    ...codex,
     instanceId: workerInstanceId,
     driver: ProviderDriverKind.make("claudeAgent"),
     displayName: "Claude",
     models: [{ slug: "rapid", name: "Builder rapid", capabilities: null, isCustom: false }],
+    workspaceSnapshots: [
+      {
+        cwd: "/project",
+        checkedAt: codex.checkedAt,
+        skills: [],
+        slashCommands: [],
+        models: [
+          {
+            slug: "gateway/team-builder",
+            name: "Team builder",
+            capabilities: null,
+            isCustom: false,
+          },
+        ],
+      },
+    ],
   },
 ]);
 
@@ -69,6 +140,15 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
     ...DEFAULT_UNIFIED_SETTINGS,
     workflowsEnabled: state.workflowsEnabled,
     defaultModelSelection: { instanceId, model: "builder" },
+    providerInstances: {
+      ...DEFAULT_UNIFIED_SETTINGS.providerInstances,
+      [dshInstanceId]: {
+        driver: "acpRegistry",
+        displayName: "DeepSeek Harness",
+        enabled: true,
+        config: { source: "local", commandPath: "dsh" },
+      },
+    },
   })) as never,
 }));
 vi.mock(import("../../state/server"), async (original) => {
@@ -83,6 +163,7 @@ vi.mock(import("../../state/server"), async (original) => {
         run: state.start,
       },
       providersValueAtom: (() => providers) as never,
+      refreshProviders: { ...actual.serverEnvironment.refreshProviders, run: state.refresh },
     },
   };
 });
@@ -104,9 +185,144 @@ function Draft(props: Options) {
 function reset() {
   state.workflowsEnabled = true;
   state.start.mockReset().mockReturnValue(Effect.succeed({ runId: "run-42" }));
+  state.refresh.mockReset().mockReturnValue(Effect.succeed({ providers: [] }));
 }
 
 describe("New chat collaboration", () => {
+  it("keeps both effort controls and the send button separate in a 320px composer", async () => {
+    reset();
+    await using screen = await render(
+      <div style={{ width: 320 }}>
+        <Draft initialProjectId="project" initialPlanner={prior} goal="Test" />
+      </div>,
+    );
+    const send = screen.getByRole("button", { name: "Start collaboration" });
+    await expect.element(send).toBeEnabled();
+    const sendRect = send.element().getBoundingClientRect();
+    for (const name of ["Planning model", "Execution model"]) {
+      const group = screen.getByRole("group", { name, exact: true });
+      const effort = group.getByRole("button", { name: "Reasoning effort" });
+      await expect.element(effort).toBeVisible();
+      const rect = effort.element().getBoundingClientRect();
+      const bounds = group.element().getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
+      expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
+      expect(rect.bottom <= sendRect.top || rect.right <= sendRect.left).toBe(true);
+    }
+  });
+  it("sends independent native Codex and ACP effort IDs for the two roles", async () => {
+    reset();
+    await using screen = await render(
+      <Draft initialProjectId="project" initialPlanner={prior} goal="Implement the plan" />,
+    );
+    const plan = screen.getByRole("group", { name: "Planning model", exact: true });
+    const worker = screen.getByRole("group", { name: "Execution model", exact: true });
+    await plan.getByRole("button", { name: "Reasoning effort" }).click();
+    await page.getByRole("radio", { name: "High", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(page.getByRole("radio", { name: "High", exact: true }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(plan.getByRole("button", { name: "Reasoning effort" }))
+      .toHaveTextContent("Reasoning effort · High");
+    await worker.getByRole("button", { name: "Execution model" }).click();
+    await page.getByRole("button", { name: "DeepSeek Harness", exact: true }).click();
+    await page.getByRole("option", { name: /Relay coder/ }).click();
+    await page.getByRole("radio", { name: "Deep", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(worker.getByRole("button", { name: "Reasoning effort" }))
+      .toHaveTextContent("Reasoning effort · Deep");
+    await screen.getByRole("button", { name: "Start collaboration" }).click();
+    await expect
+      .poll(() => state.start.mock.calls[0]?.[1]?.input)
+      .toMatchObject({
+        planner: { ...prior, options: [{ id: "reasoningEffort", value: "high" }] },
+        worker: {
+          instanceId: dshInstanceId,
+          model: "relay/coder",
+          options: [{ id: "llm.pi.depth", value: "dsh-deep" }],
+        },
+      });
+  });
+  it("drops a previous model's effort and lets either role return to the harness default", async () => {
+    reset();
+    await using screen = await render(
+      <Draft initialProjectId="project" initialPlanner={prior} goal="Review the change" />,
+    );
+    const plan = screen.getByRole("group", { name: "Planning model", exact: true });
+    await plan.getByRole("button", { name: "Reasoning effort" }).click();
+    await page.getByRole("radio", { name: "High", exact: true }).click();
+    await page.getByRole("button", { name: "Reset to default" }).click();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(plan.getByRole("button", { name: "Reasoning effort" }))
+      .toHaveTextContent("Reasoning effort · Provider default");
+    await plan.getByRole("button", { name: "Planning model" }).click();
+    await page.getByRole("radio", { name: "High", exact: true }).click();
+    await page.getByRole("button", { name: "DeepSeek Harness", exact: true }).click();
+    await page.getByRole("option", { name: /DeepSeek Flash/ }).click();
+    await expect
+      .element(page.getByText("This model does not report any reasoning levels."))
+      .toBeVisible();
+    await expect.element(page.getByText(/In DeepSeek Harness, open Settings/)).toBeVisible();
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect
+      .poll(() =>
+        state.refresh.mock.calls.some(
+          ([, request]) =>
+            request?.input?.refreshModels &&
+            request.input.instanceId === dshInstanceId &&
+            request.input.cwd === "/project",
+        ),
+      )
+      .toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(plan.getByRole("button", { name: "Reasoning effort" }))
+      .toHaveTextContent("Reasoning effort · Not reported");
+    await screen.getByRole("button", { name: "Start collaboration" }).click();
+    await expect
+      .poll(() => state.start.mock.calls[0]?.[1]?.input.planner)
+      .toEqual({ instanceId: dshInstanceId, model: "deepseek-flash" });
+    expect(state.start.mock.calls[0]?.[1]?.input.worker).toEqual({ instanceId, model: "builder" });
+  });
+  it("offers the selected project's model catalog to both roles and sends its exact routing ID", async () => {
+    reset();
+    const started = vi.fn();
+    await using screen = await render(
+      <Draft
+        initialProjectId="project"
+        goal="Review project changes"
+        initialPlanner={{ instanceId: workerInstanceId, model: "rapid" }}
+        onStarted={started}
+      />,
+    );
+    for (const label of ["Planning model", "Execution model"]) {
+      await screen.getByRole("button", { name: label, exact: true }).click();
+      await page.getByRole("button", { name: "Claude", exact: true }).click();
+      await expect
+        .element(page.getByRole("option", { name: /Builder rapid/ }))
+        .not.toBeInTheDocument();
+      await page.getByRole("option", { name: /Team builder/ }).click();
+      await userEvent.keyboard("{Escape}");
+      await expect
+        .element(screen.getByRole("button", { name: label, exact: true }))
+        .toHaveTextContent("Team builder");
+      await expect
+        .element(page.getByRole("option", { name: /Team builder/ }))
+        .not.toBeInTheDocument();
+    }
+    await screen.getByRole("button", { name: "Start collaboration" }).click();
+    await expect.poll(() => started.mock.calls.length).toBe(1);
+    const selected = { instanceId: workerInstanceId, model: "gateway/team-builder" };
+    expect(state.start.mock.calls[0]?.[1]?.input).toMatchObject({
+      project: "/project",
+      planner: selected,
+      worker: selected,
+    });
+  });
   it("starts one run in the selected checkout with independent models and verification settings", async () => {
     reset();
     const started = vi.fn();
@@ -124,6 +340,7 @@ describe("New chat collaboration", () => {
     await screen.getByRole("button", { name: "Execution model", exact: true }).click();
     await page.getByRole("button", { name: /^Claude/ }).click();
     await page.getByRole("option", { name: /Builder rapid/ }).click();
+    await userEvent.keyboard("{Escape}");
     await screen.getByRole("button", { name: "Collaboration settings" }).click();
     await expect.element(page.getByText("/checkout", { exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Verification command" }).click();

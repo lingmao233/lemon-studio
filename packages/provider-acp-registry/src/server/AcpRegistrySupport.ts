@@ -56,6 +56,7 @@ import {
   missingDsh,
   windowsDshRegistryQuery,
 } from "./windowsDsh.ts";
+import { isDshModelProfileError, makeDshModelProfile } from "./dshModelProfile.ts";
 
 const ACP_REGISTRY_URL = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
 
@@ -2042,6 +2043,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
     },
   );
 
+  const dshModelArgs = yield* makeDshModelProfile();
   const resolveWindowsDsh = yield* makeWindowsDshResolver({
     resolveExecutable,
     hostEnvironment,
@@ -2328,6 +2330,23 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
           });
         }
         const { command } = launch;
+        const args = yield* dshModelArgs({
+          configured: executable,
+          command,
+          args: settings.commandArgs,
+          env: launch.env,
+          cwd,
+        }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new AcpRegistryError({
+                reason: "provider_configuration_failed",
+                detail: isDshModelProfileError(cause)
+                  ? cause.detail
+                  : "Could not prepare the DSH model configuration for this ACP session.",
+              }),
+          ),
+        );
         const root = path.parse(command).root;
         // Resolve only the base so symlink/.. segments keep filesystem semantics.
         const absoluteCommand = path.isAbsolute(command)
@@ -2337,7 +2356,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
           distribution: "local",
           spawn: {
             command: absoluteCommand,
-            args: [...launch.args, ...settings.commandArgs],
+            args: [...launch.args, ...args],
             cwd,
             env: launch.env,
             shell: false,

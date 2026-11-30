@@ -12,6 +12,31 @@ import {
 } from "./ClaudeModelCatalog.ts";
 
 describe("Claude Code model routes", () => {
+  it.effect("uses the project's own Bedrock alias until its effective settings change", () =>
+    Effect.gen(function* () {
+      let projectSettings = "project-gateway";
+      const routes = yield* makeClaudeCodeModelRoutes(
+        (cwd) => Effect.succeed(cwd === "/project" ? projectSettings : "machine"),
+        "/state",
+      );
+      const selection = {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-haiku-4-5",
+      };
+      const resolvedModel = "us.anthropic.claude-haiku-4-5-20251001-v1:0";
+      yield* routes.record([{ value: "haiku", resolvedModel }]);
+      yield* routes.record([{ value: "team-haiku", resolvedModel }], "/project");
+      yield* routes.settle;
+      const apiModel = (cwd: string) =>
+        routes
+          .route(BUNDLED_CLAUDE_MODEL_CATALOG, cwd)
+          .pipe(Effect.map((catalog) => resolveClaudeCatalogApiModelId(catalog, selection)));
+      assert.equal(yield* apiModel("/project"), "team-haiku");
+      assert.equal(yield* apiModel("/other"), "haiku");
+      projectSettings = "new-gateway";
+      assert.equal(yield* apiModel("/project"), "claude-haiku-4-5");
+    }),
+  );
   it.effect(
     "a turn that starts before the first probe settles waits and then gets its routes",
     () =>

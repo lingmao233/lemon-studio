@@ -13082,5 +13082,9 @@
   "cf0d9de53ed45a98": "Use current project folder",
   "55ef3baabf84c5ea": "Single-model chat",
   "65634a52dcb1e229": "Add this worktree folder as a project to run a collaboration here.",
-  "6d93d8fdbf630fe5": "Collaboration settings"
+  "6d93d8fdbf630fe5": "Collaboration settings",
+  "40b3b88146cda930": "Use a saved DSH credential or apiKeyEnv for this model. If your gateway needs custom headers or a URL containing credentials, configure the model in DSH’s ACP profile, then refresh this provider.",
+  "50ae9e63a8ea1e59": "Weave could not read the saved DSH model settings. Check the active DSH profile or configure the model in DSH’s ACP profile, then refresh this provider.",
+  "01c09d6c315ad85e": "This model does not report any reasoning levels.",
+  "93b5ab701b84a8fd": "In DeepSeek Harness, open Settings → Models, expand this model and configure its reasoning levels. Then refresh the provider in Weave."
 }

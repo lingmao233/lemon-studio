@@ -13073,5 +13073,9 @@
   "cf0d9de53ed45a98": "Aktuellen Projektordner verwenden",
   "55ef3baabf84c5ea": "Chat mit einem Modell",
   "65634a52dcb1e229": "Füge den Ordner dieses Worktrees als Projekt hinzu, um hier eine Zusammenarbeit zu starten.",
-  "6d93d8fdbf630fe5": "Einstellungen für die Zusammenarbeit"
+  "6d93d8fdbf630fe5": "Einstellungen für die Zusammenarbeit",
+  "40b3b88146cda930": "Verwende für dieses Modell gespeicherte DSH-Zugangsdaten oder apiKeyEnv. Benötigt dein Gateway eigene Header oder eine URL mit Zugangsdaten, richte das Modell im ACP-Profil von DSH ein und aktualisiere den Anbieter.",
+  "50ae9e63a8ea1e59": "Weave konnte die gespeicherten DSH-Modelleinstellungen nicht lesen. Prüfe das aktive DSH-Profil oder richte das Modell im ACP-Profil von DSH ein und aktualisiere den Anbieter.",
+  "01c09d6c315ad85e": "Dieses Modell meldet keine verfügbaren Denkstufen.",
+  "93b5ab701b84a8fd": "Öffne in DeepSeek Harness Einstellungen → Modelle, klappe das Modell auf und konfiguriere seine Denkstufen. Aktualisiere danach den Anbieter in Weave."
 }

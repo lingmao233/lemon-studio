@@ -15,7 +15,7 @@ import {
   applyPreferredCodexDefaultModel,
   codexCustomEndpoint,
   codexRoutesSpendNativeQuota,
-  makeCodexSkillsProbe,
+  makeCodexWorkspaceProbe,
   mapCodexModelCapabilities,
 } from "./CodexProvider.ts";
 
@@ -59,7 +59,7 @@ function makeFakeCodexAppServers() {
               const frame = JSON.parse(line) as {
                 readonly id?: number;
                 readonly method: string;
-                readonly params?: { readonly cwds: ReadonlyArray<string> };
+                readonly params?: { readonly cwd?: string; readonly cwds?: ReadonlyArray<string> };
               };
               if (frame.id === undefined) return Effect.void;
               if (frame.method === "initialize") {
@@ -68,6 +68,12 @@ function makeFakeCodexAppServers() {
                   platformFamily: "unix",
                   platformOs: "linux",
                   userAgent: "codex/0.0.0",
+                });
+              }
+              if (frame.method === "config/read") {
+                return respond(frame.id, {
+                  config: { model: `gateway${frame.params?.cwd}` },
+                  origins: {},
                 });
               }
               helper.requests.push(frame.params);
@@ -101,17 +107,20 @@ function makeFakeCodexAppServers() {
   return { helpers, spawner };
 }
 
-it.effect("reuses one Codex skills helper per launch until it idles out", () =>
+it.effect("reads each project's model and skills from one reusable Codex helper", () =>
   Effect.gen(function* () {
     const { helpers, spawner } = makeFakeCodexAppServers();
     const providerScope = yield* Scope.make();
-    const probe = yield* makeCodexSkillsProbe().pipe(
+    const probe = yield* makeCodexWorkspaceProbe().pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Scope.provide(providerScope),
     );
     const read = (cwd: string, homePath = "/home-a") =>
       probe({ binaryPath: "codex", homePath, cwd, environment: {} }).pipe(
-        Effect.map((skills) => skills.map((skill) => skill.name)),
+        Effect.map(({ skills, configuredModel }) => {
+          assert.strictEqual(configuredModel, `gateway${cwd}`);
+          return skills.map((skill) => skill.name);
+        }),
       );
 
     assert.deepStrictEqual(yield* read("/alpha"), ["skill-in-/alpha"]);
@@ -306,6 +315,28 @@ it("ignores custom models that shadow a preferred slug", () => {
   ]);
 
   assert.deepStrictEqual(models.find((model) => model.isDefault)?.slug, "gpt-5.4");
+});
+
+it("keeps the exact model configured in Codex even when its gateway slug is absent from model/list", () => {
+  const reported = {
+    slug: "gpt-5.6-sol",
+    name: "Sol",
+    isCustom: false,
+    isDefault: true,
+    capabilities: null,
+  };
+  const configured = "my-gateway/reasoner-v2";
+  const models = applyPreferredCodexDefaultModel([reported], configured);
+  assert.deepStrictEqual(
+    models.filter((model) => model.isDefault),
+    [{ slug: configured, name: configured, isCustom: false, isDefault: true, capabilities: null }],
+  );
+  assert.equal(models.find((model) => model.slug === reported.slug)?.name, "Sol");
+  assert.deepStrictEqual(applyPreferredCodexDefaultModel(models, configured), models);
+  assert.equal(
+    applyPreferredCodexDefaultModel(models, reported.slug).find((model) => model.isDefault)?.name,
+    "Sol",
+  );
 });
 
 it("reports native quota only for an OpenAI login on a native route", () => {

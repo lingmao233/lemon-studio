@@ -74,6 +74,62 @@ it.effect("reports a deleted worktree's scan as finished, not pending", () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect(
+  "uses the workspace CLI's gateway routes, preserving machine defaults outside the workspace",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const workspace = yield* fs.makeTempDirectoryScoped();
+      const configDir = yield* fs.makeTempDirectoryScoped();
+      const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(({ options }) => {
+        assert.equal(options?.cwd, workspace);
+        return {
+          initializationResult: async () => ({
+            commands: [],
+            models: [{ value: "relay/planner", displayName: "Workspace planner", description: "" }],
+          }),
+        } as unknown as ReturnType<typeof ClaudeSdk.query>;
+      });
+      yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
+      const machineModels = [
+        { slug: "machine-only", name: "Machine relay", capabilities: null, isCustom: false },
+      ];
+      const machine = {
+        skills: [],
+        slashCommands: [],
+        models: machineModels,
+        version: null,
+      } as unknown as ServerProvider;
+      const settings = yield* decodeClaudeSettings({});
+      const environment = {
+        PATH: hostPath,
+        CLAUDE_CONFIG_DIR: configDir,
+        HOME: configDir,
+        USERPROFILE: configDir,
+      };
+      const project = yield* probeClaudeWorkspaceSnapshot(
+        settings,
+        machine,
+        workspace,
+        environment,
+        { models: [] },
+      );
+      assert.deepEqual(
+        project.workspaceModels?.map(({ slug, name, isCustom }) => ({ slug, name, isCustom })),
+        [{ slug: "relay/planner", name: "Workspace planner", isCustom: false }],
+      );
+      assert.strictEqual(project.models, machineModels);
+      const identical = yield* probeClaudeWorkspaceSnapshot(
+        settings,
+        { ...machine, models: project.workspaceModels ?? [] },
+        workspace,
+        environment,
+        { models: [] },
+      );
+      assert.strictEqual(identical.workspaceModels, undefined);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("keeps the probe subprocess alive while gateway model discovery can finish", () =>
   Effect.gen(function* () {
     let abortSignal: AbortSignal | undefined;

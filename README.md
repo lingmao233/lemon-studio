@@ -8,7 +8,7 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.5 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.5/Weave-Studio-0.1.5-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.5)
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.6 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.6/Weave-Studio-0.1.6-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.6)
 2. 从开始菜单打开 **Weave Studio**，或双击安装目录下的 `WeaveStudio.exe`。协作画布会在自己的桌面窗口中打开，首次默认使用简体中文。安装包内含 Node.js、npm 和 Git。桌面窗口使用 Microsoft WebView2，缺少该组件的电脑首次启动时需要联网安装。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。打开该项目的新会话，在输入框填写目标，分别选择 **决策模型** 和 **执行模型**，发送后即可在画布查看进度。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 
 1. 在 T3 项目列表中添加要修改的本地 Git 仓库。程序会实际修改这个目录，首次体验可以用下面的测试项目。
 2. 在项目里打开新会话，填写目标。**决策模型** 负责出方案和验收，**执行模型** 负责改代码和跑测试。点各自的模型名称，先选提供方，再选模型。
-3. 确认测试命令和最多执行轮数后发送。工作流会在当前项目运行测试，该项目需已装好测试依赖。也可以用 **Ctrl+K → 打开工作流 → 新建协作** 从运行列表选择项目并发起协作。
+3. 在两个角色旁分别选择推理强度，也可以沿用提供方默认值。确认测试命令和最多执行轮数后发送。工作流会在当前项目运行测试，该项目需已装好测试依赖。也可以用 **Ctrl+K → 打开工作流 → 新建协作** 从运行列表选择项目并发起协作。
 4. 发送后会打开本次运行的画布。点方案节点看依赖，点测试节点看退出码、输出和 Git diff，点复核节点看决策模型给出的理由。可以打开关联会话、停止运行，或回到运行列表。
 
 ![新会话输入框中，决策模型选用 6.2 Sol，执行模型选用 6 Luna](docs/user/weave-new-thread.png)
@@ -47,12 +47,16 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 
 | 想使用的客户端     | 在另一台电脑上的配置                                                                                                                                                              |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex              | 登录 Codex CLI，在 **Settings → Providers** 中启用 Codex 并刷新。Windows 若只有桌面版且找不到 CLI，可安装官方独立 Codex CLI，指定其可执行文件。                                   |
-| Claude Code        | 安装并登录 Claude Code，启用 Claude provider，然后在角色下拉框选账号可用的模型。                                                                                                  |
+| Codex              | 在独立 Codex CLI 配好账号或自定义模型服务，启用并刷新 Codex。若自动检测失败，在提供方设置中指定 CLI 的可执行文件。                                                                |
+| Claude Code        | 在 Claude Code 配好账号或自定义服务，启用并刷新 Claude，然后在角色选择器里选当前项目可用的模型。                                                                                  |
 | DeepSeek Harness   | 已安装官方 **DeepSeek Harness 桌面版** 时，在 **设置 → 智能体提供方 → 添加提供方** 选 **DeepSeek Harness (DSH)**，可执行文件留在“自动检测”。已添加过的实例点 **刷新提供方状态**。 |
 | Google Antigravity | 在同一页面选择 **Antigravity**。有 `agy.exe` 时可指定其完整路径；只有桌面 IDE 时，可在提供方设置中安装托管运行时，再按提示登录。                                                  |
 
 例如，在新会话输入框的 **决策模型** 中选择 Claude 的 Opus，在 **执行模型** 中选择 DeepSeek Harness 返回的模型。两个角色也可以使用同一个提供方下的不同模型。
+
+**在 DSH 使用第三方模型**。先在 DeepSeek Harness 桌面版的 **设置 → 模型** 中保存服务地址、模型 ID 和凭据。回到 Weave 的 **设置 → 智能体提供方**，刷新 DeepSeek Harness，再打开任一角色的模型选择器。选择 **DeepSeek Harness (DSH)** 后，可以按你在 DSH 配置的模型名称搜索。请求由 DSH 发往你配置的服务，凭据继续由 DSH 管理。独立 Codex CLI 的有效配置和 Claude Code 在当前项目报告的模型也会出现在两个角色的选择器中。使用固定鉴权请求头或带凭据的 URL 时，请在 DSH 的 ACP 配置中保存该路由，再刷新 Weave。[DSH 官方模型配置说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/providers.zh.md)
+
+例如，名为 `ds` 的 OpenAI Responses 服务可以配置 `deepseek-flash`、`codex-auto-review`、`deepseek-pro` 三个模型。刷新后按这些名称选择即可。自定义模型的推理档位也由 DSH 提供。如果 Weave 提示该模型尚未报告档位，在 DSH 的 **设置 → 模型** 展开对应模型行右侧的箭头，设置网关支持的推理档位，保存后再刷新 Weave。
 
 如果桌面版装在自定义目录且没有被找到，右键它的 Windows 快捷方式，打开 **属性** 并复制 **目标** 中的 `DeepSeek Harness.exe` 完整路径。在已有 DSH 实例的 **运行环境 → 可执行文件** 粘贴路径并刷新。Weave 会调用桌面版附带的命令行，DSH 桌面窗口可以保持关闭。账号和模型在 DSH 中配置。[DeepSeek 官方桌面版说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md)
 
