@@ -50,6 +50,13 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 
 设置完成后，按 **Ctrl+K → 打开工作流 → 新建协作**。点击 **规划与验收** 或 **编码与测试** 卡片中当前显示的模型名称，在弹层中先选提供方，再选模型。例如，左侧选 Claude 的 Opus，右侧选 DeepSeek Harness 返回的模型。
 
+如果这台 Windows 电脑还没有 DSH，可以在 PowerShell 中用安装包自带的 npm 安装。下面的命令会把 DSH 装在当前用户的 npm 目录，Weave Studio 会自动检查这里。随后按 DSH 的提示配置模型和凭据。
+
+```powershell
+$weaveDir = (Get-ItemProperty 'HKCU:\Software\Weave Studio').InstallDir
+& "$weaveDir\runtime\npm.cmd" install --global --prefix "$env:APPDATA\npm" '@deepseek-ai/dsh'
+```
+
 [T3 的 ACP 设置](docs/user/providers-acp.md) · [DSH 的 ACP 启动命令](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md) · [Antigravity 设置](docs/user/providers-antigravity.md)
 
 ## 复现「失败 → 返工 → 通过」
