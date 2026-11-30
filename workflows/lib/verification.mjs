@@ -32,11 +32,11 @@ async function executable(name) {
     const file = NodePath.join(dir, isWindows ? name + ".exe" : name);
     if (await available(file)) return file;
   }
-  throw new Error(`Executable not found on the server PATH: ${name}`);
+  throw new Error(`在运行服务的电脑上找不到命令 ${name}。请安装对应工具并重新启动应用。`);
 }
 
 async function testCommand(preset) {
-  if (!Object.hasOwn(suites, preset)) throw new Error("Unknown test preset");
+  if (!Object.hasOwn(suites, preset)) throw new Error("所选测试命令不在预设列表中。");
   const [name, ...args] = suites[preset];
   if (name === "npm") {
     const node = await executable("node");
@@ -54,7 +54,7 @@ async function testCommand(preset) {
       if (!isWindows && (await available(NodePath.join(dir, "npm"))))
         return [NodePath.join(dir, "npm"), ...args];
     }
-    throw new Error("npm was not found on the server PATH");
+    throw new Error("在运行服务的电脑上找不到 npm。");
   }
   if (name === "python" && !isWindows) {
     return [await executable("python3").catch(() => executable("python")), ...args];
@@ -135,7 +135,7 @@ function run(binary, args, cwd, { signal, env, timeout = 30_000, limit = 24_000 
     child.once("close", (exitCode, exitSignal) => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", kill);
-      if (signal?.aborted) return reject(signal.reason ?? new Error("Cancelled"));
+      if (signal?.aborted) return reject(signal.reason ?? new Error("已取消"));
       resolve({ exitCode, timedOut, exitSignal, stdout: stdout.text, output: output.text });
     });
   });
@@ -166,7 +166,7 @@ async function git(cwd, args, { signal, adjust = {}, limit, allowed = [0] } = {}
     { signal, env, limit, timeout: 120_000 },
   );
   if (result.timedOut || !allowed.includes(result.exitCode)) {
-    throw new Error(`Git ${args[0]} failed: ${result.output.slice(-1500)}`);
+    throw new Error(`Git 命令 ${args[0]} 失败：${result.output.slice(-1500)}`);
   }
   return result;
 }
@@ -202,7 +202,7 @@ function baselineRef(runId) {
 
 export async function captureBaseline(project, runId, signal) {
   if (!NodePath.isAbsolute(project))
-    throw new Error("Select an absolute project directory on the T3 server.");
+    throw new Error("请选择运行服务的电脑上的项目目录，并使用绝对路径。");
   const cwd = await NodeFSP.realpath(project);
   const ref = baselineRef(runId);
   const existing = await git(cwd, ["rev-parse", "--verify", "--quiet", ref], {
@@ -227,7 +227,7 @@ export async function releaseBaseline(project, runId) {
 
 export async function verify(project, base, preset, signal) {
   if (!Object.hasOwn(suites, preset) || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(base))
-    throw new Error("Invalid verification request");
+    throw new Error("测试命令或基线版本无效。");
   const command = suites[preset].join(" ");
   let test;
   try {
@@ -259,7 +259,7 @@ export async function verify(project, base, preset, signal) {
     changes = names.stdout.trimEnd().split(/\r?\n/).filter(Boolean);
   } catch (error) {
     signal?.throwIfAborted();
-    diffError = "\nCannot verify the workspace diff: " + String(error);
+    diffError = "\n无法核对工作目录的代码差异：" + String(error);
   }
   const passMarkers = {
     "node-test": /^# pass [1-9]\d*\s*$/m,
@@ -283,8 +283,8 @@ export async function verify(project, base, preset, signal) {
     passed: test.exitCode === 0 && !test.timedOut && !noTests && !diffError,
     output:
       test.output +
-      (noTests ? "\nNo passing tests were reported." : "") +
-      (test.timedOut ? "\nTest process timed out." : "") +
+      (noTests ? "\n测试命令没有报告任何通过的用例。" : "") +
+      (test.timedOut ? "\n测试进程已超时。" : "") +
       diffError,
     diff,
     changes,

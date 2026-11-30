@@ -43,6 +43,14 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+it("defaults the UI to Simplified Chinese and preserves a saved language choice", () => {
+  expect(decodeClientSettings({}).language).toBe("zh");
+  for (const language of ["en", "de", "system"]) {
+    const settings = decodeClientSettings({ language });
+    expect(decodeClientSettings(encodeClientSettings(settings)).language).toBe(language);
+  }
+});
+
 it("drops theme defaults from a client's settings patch", () => {
   expect(
     decodeClientServerSettingsPatch({

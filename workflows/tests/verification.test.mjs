@@ -129,7 +129,7 @@ NodeTest.test(
     const result = await verify(dir, base, "node-test");
     NodeAssert.equal(result.exitCode, 0);
     NodeAssert.equal(result.passed, false);
-    NodeAssert.match(result.output, /No passing tests were reported/);
-    await NodeAssert.rejects(verify(dir, base, "node --eval anything"), /Invalid verification/);
+    NodeAssert.match(result.output, /没有报告任何通过的用例/);
+    await NodeAssert.rejects(verify(dir, base, "node --eval anything"), /测试命令或基线版本无效/);
   },
 );

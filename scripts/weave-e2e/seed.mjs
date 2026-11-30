@@ -49,15 +49,12 @@ run("git", [
 run(process.execPath, ["--test"]);
 
 const goal = [
-  "Deliver one task: clampPercent(-1) must return 0 and the two existing positive tests must still pass.",
-  "This is an intentional two-turn red/green TDD acceptance exercise. Keep it ONE task (one task ID).",
-  "On the FIRST worker turn, append the real regression assertion to the tracked percent.test.cjs,",
-  "run node --test, leave percent.cjs unchanged, and return the observed failing test to the reviewer.",
-  "The reviewer must read the verifier output and request a revision naming the actual and expected values.",
-  "On the SECOND worker turn, correct percent.cjs, retain the regression test, run node --test,",
-  "and return the outcome for final review. All commands must execute in the fixture's project directory.",
-  "Do not commit the worker changes. The planner/reviewer should never edit repository files.",
-].join(" ");
+  "请用同一项任务分两轮验证 clampPercent(-1) 返回 0，保留已有的两项测试。",
+  "第一轮只在已跟踪的 percent.test.cjs 中添加下限回归断言，保持 percent.cjs 的实现不变。",
+  "在项目目录运行 node --test，将真实失败交给规划模型。规划模型应核对独立测试的实际值和期望值，并要求返工。",
+  "第二轮按反馈修复 percent.cjs，保留新增回归用例，再次运行 node --test 并交回验收。",
+  "规划模型只读检查，两轮改动均保留在工作目录中，不提交。用简体中文撰写方案、执行报告和验收意见。",
+].join("\n");
 const payload = {
   project,
   goal,

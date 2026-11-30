@@ -8,7 +8,9 @@ import * as NodePath from "node:path";
 // credentials, environment settings, or complete conversation transcripts are read.
 const [t3, runId, directory] = process.argv.slice(2);
 if (!t3 || !runId || !directory) {
-  throw new Error("Usage: node record.mjs <t3-binary-or-bin.ts> <run-id> <fixture-directory>");
+  throw new Error(
+    "Usage: node record.mjs <t3-executable-or-node-entry> <run-id> <fixture-directory>",
+  );
 }
 const project = NodePath.resolve(directory);
 const runCommand = (program, args) =>
@@ -17,7 +19,7 @@ const runCommand = (program, args) =>
     encoding: "utf8",
     windowsHide: true,
   });
-const runCli = t3.endsWith(".ts")
+const runCli = [".ts", ".mjs"].includes(NodePath.extname(t3))
   ? (args) => runCommand(process.execPath, [NodePath.resolve(t3), ...args])
   : (args) => runCommand(t3, args);
 const cliJson = (...args) => JSON.parse(runCli([...args, "--json"]));

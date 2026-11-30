@@ -6,7 +6,15 @@
 
 ![本机 Codex 实跑画布，第一轮测试失败，规划端给出返工意见，第二轮测试通过并验收](docs/user/weave-canvas.png)
 
-## Windows 启动
+## Windows 中文安装包
+
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.0 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.0/Weave-Studio-0.1.0-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.0)
+2. 从开始菜单打开 **Weave Studio**，应用会在默认浏览器中打开本地界面。首次启动默认使用简体中文。安装包内含 Node.js、npm、Git 和协作画布。
+3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。在命令面板选择 **打开工作流 → 新建协作**，分别指定规划模型和执行模型。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
+
+关闭浏览器后，可以从 Windows 通知区域选择 **打开协作画布** 返回。等当前任务结束后，选择 **退出 Weave Studio** 即可关闭本地服务。运行记录保存在 `%LOCALAPPDATA%\WeaveStudio\data`，卸载应用后仍可保留。安装程序按当前 Windows 用户安装。
+
+## 从源码启动（Windows）
 
 需要 Git、带 npm 的 Node.js 和至少一个已登录的编码客户端。首次构建会联网安装上游锁定的工具与依赖，请保留数 GB 可用空间。两个角色可以使用同一个 Codex，也可以分别选不同客户端。
 
@@ -18,12 +26,12 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 
 启动器在本机安装项目指定版本的 Node 与 pnpm，构建画布，然后启动只监听回环地址的服务。用终端给出的配对链接打开浏览器，保留终端窗口。默认端口是 4783；可以传 `-Port 4784`。更新源码后重新运行脚本。要重编译未提交的本地改动，传 `-Rebuild`。
 
-运行记录保存于 `%LOCALAPPDATA%\WeaveStudio\data`。启动器对新数据目录启用 Workflows；已有数据目录可以在 **Settings → Labs → Workflows** 启用。工作流继续运行需要本地服务在线。仓库里的 workflow 定义位于 [workflows](workflows/)，通过环境变量 `T3CODE_WORKFLOWS` 加载。
+运行记录保存于 `%LOCALAPPDATA%\WeaveStudio\data`。启动器会为新数据目录开启工作流，已有数据目录可在 **设置 → 实验功能 → 工作流** 启用。工作流运行期间请保持本地服务在线。仓库里的工作流定义位于 [workflows](workflows/)，通过环境变量 `T3CODE_WORKFLOWS` 加载。
 
 ## 新建一次协作
 
 1. 在 T3 项目列表中添加要修改的本地 Git 仓库。程序会实际修改这个目录，首次体验可以用下面的测试项目。
-2. 打开命令面板（Ctrl+K），选择 **Open workflows**，点击 **New collaboration / 新建协作**。界面语言可在设置中切换为简体中文。
+2. 打开命令面板（Ctrl+K），选择 **打开工作流**，点击 **新建协作**。可在设置中切换界面语言。
 3. 选项目、填写目标。分别选择规划模型、执行模型、测试套件和最多执行轮数。只有可用的客户端才能运行。测试命令在所选目录中执行，该项目需已装好运行测试所需的依赖。
 4. 打开运行记录，点击画布节点。方案节点展示依赖；测试节点展示退出码、输出和 Git diff；复核节点展示规划端给出的理由。可以打开关联的真实会话、停止运行，或回到运行列表。
 
