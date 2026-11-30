@@ -16,6 +16,8 @@ T3 Code runs Google's official Antigravity ACP agent on your selected environmen
 
 Weave Studio 通过 Antigravity CLI 的 `agy acp` 启动智能体。如果只装了桌面应用或 IDE，打开 **设置 → 智能体提供方**。列表里没有 Antigravity 时，点 **添加提供方 → Antigravity → 下一步 → 下一步 → 添加实例**。选中 Antigravity，在 **运行环境** 中点 **安装 Antigravity**。已有 CLI 的用户可以保留二进制路径为空，也可以粘贴 `agy.exe` 的完整路径来指定版本。[Google 的 ACP 说明](https://antigravity.google/docs/cli/acp)
 
+安装期间会显示已下载的 MB 数，安装完成后即可登录。自 0.1.2 起，持续收到数据的下载可以超过 45 分钟；连续 45 分钟没有数据会提示重试。下载到本机的运行环境会经过 SHA-512 校验。
+
 在运行工作流的 Windows 电脑上，以下 PowerShell 命令可以检查官方安装位置及 ACP 支持。
 
 ```powershell

@@ -53,7 +53,7 @@ import {
 } from "./antigravityAuthSupport.ts";
 
 const DRIVER = ProviderDriverKind.make("antigravity");
-const DOWNLOAD_TIMEOUT = "45 minutes";
+const DOWNLOAD_IDLE_TIMEOUT = "45 minutes";
 const VALIDATION_TIMEOUT = "90 seconds";
 const MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024;
 const MAX_EXECUTABLE_BYTES = 512 * 1024 * 1024;
@@ -978,8 +978,16 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       yield* Effect.gen(function* () {
         const response = yield* http
           .execute(HttpClientRequest.get(asset.url))
-          .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
+          .pipe(
+            Effect.flatMap(HttpClientResponse.filterStatusOk),
+            Effect.timeout(DOWNLOAD_IDLE_TIMEOUT),
+          );
         yield* response.stream.pipe(
+          Stream.filter((chunk) => chunk.byteLength > 0),
+          Stream.timeoutOrElse({
+            duration: DOWNLOAD_IDLE_TIMEOUT,
+            orElse: () => Stream.fail(new Cause.TimeoutError()),
+          }),
           Stream.tap((chunk) =>
             Effect.gen(function* () {
               downloadedBytes += chunk.byteLength;
@@ -1003,7 +1011,6 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
           Stream.run(fs.sink(archivePath, { flag: "wx", mode: 0o600 })),
         );
       }).pipe(
-        Effect.timeout(DOWNLOAD_TIMEOUT),
         Effect.mapError((cause) =>
           HttpClientError.isHttpClientError(cause) || Cause.isTimeoutError(cause)
             ? installationError(

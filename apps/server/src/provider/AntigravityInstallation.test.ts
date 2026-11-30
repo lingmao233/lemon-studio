@@ -108,6 +108,7 @@ interface HarnessOptions {
   readonly nativeVersion?: string;
   readonly nativeManifest?: (manifest: { version: string; url: string; sha512: string }) => unknown;
   readonly beforeManifest?: Effect.Effect<void>;
+  readonly beforeDownloadHeaders?: Effect.Effect<void>;
   readonly updateChecksEnabled?: Effect.Effect<boolean>;
 }
 
@@ -224,16 +225,18 @@ const makeHarness = Effect.fn("test.makeAntigravityInstallation")(function* (
             );
           }
           const response = HttpClientResponse.fromWeb(request, new Response(null));
-          return Effect.succeed(
-            Object.defineProperty(response, "stream", {
-              value:
-                options.body ??
-                Stream.make(
-                  archive.subarray(0, 31),
-                  archive.subarray(31, 149),
-                  archive.subarray(149),
-                ),
-            }),
+          return (options.beforeDownloadHeaders ?? Effect.void).pipe(
+            Effect.as(
+              Object.defineProperty(response, "stream", {
+                value:
+                  options.body ??
+                  Stream.make(
+                    archive.subarray(0, 31),
+                    archive.subarray(31, 149),
+                    archive.subarray(149),
+                  ),
+              }),
+            ),
           );
         }),
       ),
@@ -592,6 +595,60 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
         [assetRelease(yield* releaseAsset()).releaseId],
       );
       expect(requests).toEqual([(yield* releaseAsset()).url]);
+    }),
+  );
+
+  it.effect("finishes an active download that takes longer than 45 minutes", () =>
+    Effect.gen(function* () {
+      const first = yield* Deferred.make<void>();
+      const second = yield* Deferred.make<void>();
+      const read = (entered: Deferred.Deferred<void>, bytes: Uint8Array) =>
+        Stream.fromEffect(
+          Deferred.succeed(entered, undefined).pipe(
+            Effect.andThen(Effect.sleep("30 minutes")),
+            Effect.as(bytes),
+          ),
+        );
+      const { installation } = yield* makeHarness({
+        body: Stream.concat(
+          read(first, completeArchive.subarray(0, 1)),
+          read(second, completeArchive.subarray(1)),
+        ),
+      });
+      yield* installation.start;
+      yield* Deferred.await(first);
+      yield* TestClock.adjust("30 minutes");
+      yield* Deferred.await(second);
+      yield* TestClock.adjust("30 minutes");
+      expect((yield* terminalState(installation)).phase).toBe("succeeded");
+    }),
+  );
+
+  it.effect.each(["headers", "body"] as const)("stops an idle download waiting for %s", (stage) =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const wait = Deferred.succeed(entered, undefined).pipe(Effect.andThen(Effect.never));
+      const { installation, validations, stagingReleased } = yield* makeHarness({
+        previous: true,
+        ...(stage === "headers"
+          ? { beforeDownloadHeaders: wait }
+          : {
+              body: Stream.concat(
+                Stream.make(completeArchive.subarray(0, 1)),
+                Stream.fromEffect(wait),
+              ),
+            }),
+      });
+      yield* installation.start;
+      yield* Deferred.await(entered);
+      yield* TestClock.adjust("45 minutes");
+      expect(yield* terminalState(installation)).toMatchObject({
+        phase: "failed",
+        message: expect.stringContaining("Could not download"),
+      });
+      yield* Deferred.await(stagingReleased);
+      expect(validations).toEqual([]);
+      yield* expectPreviousRelease(installation);
     }),
   );
 

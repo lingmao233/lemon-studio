@@ -8,7 +8,7 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.1 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.1/Weave-Studio-0.1.1-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.1)
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.2 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.2/Weave-Studio-0.1.2-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.2)
 2. 从开始菜单打开 **Weave Studio**，应用会在默认浏览器中打开本地界面。首次启动默认使用简体中文。安装包内含 Node.js、npm、Git 和协作画布。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。在命令面板选择 **打开工作流 → 新建协作**，分别指定规划模型和执行模型。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
