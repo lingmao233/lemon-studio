@@ -8,11 +8,13 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.2 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.2/Weave-Studio-0.1.2-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.2)
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.3 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.3/Weave-Studio-0.1.3-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.3)
 2. 从开始菜单打开 **Weave Studio**，应用会在默认浏览器中打开本地界面。首次启动默认使用简体中文。安装包内含 Node.js、npm、Git 和协作画布。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。在命令面板选择 **打开工作流 → 新建协作**，分别指定规划模型和执行模型。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
 关闭浏览器后，可以从 Windows 通知区域选择 **打开协作画布** 返回。等当前任务结束后，选择 **退出 Weave Studio** 即可关闭本地服务。运行记录保存在 `%LOCALAPPDATA%\WeaveStudio\data`，卸载应用后仍可保留。安装程序按当前 Windows 用户安装。
+
+如果旧版安装器在写入 `LICENSE.txt` 时弹出“中止 / 重试 / 忽略”，请选择 **中止**。首次安装可在“选择安装位置”页使用当前账户可写的新空目录。默认位置是 `%LOCALAPPDATA%\Programs\Weave Studio`。覆盖升级请先从通知区域退出 Weave Studio，关闭占用旧安装文件的程序，再重新运行安装包。
 
 ## 从源码启动（Windows）
 

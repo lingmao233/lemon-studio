@@ -8,6 +8,7 @@ OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\Weave Studio"
 InstallDirRegKey HKCU "Software\Weave Studio" "InstallDir"
 RequestExecutionLevel user
+AllowSkipFiles off
 SetCompressor /FINAL zlib
 ShowInstDetails show
 ShowUninstDetails show
@@ -25,6 +26,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Weave Studio contributors"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\WeaveStudio.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "启动 Weave Studio 协作画布"
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckDestination
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -42,13 +44,68 @@ Function .onInit
     SetRegView 64
 FunctionEnd
 
-; An explicit /D from a silent install is subject to the same checks as the directory page.
+; Input $4 is a unique probe path. Output $4 is 1 if a real write succeeded.
+Function ProbeFile
+    ; CREATE_NEW and zero sharing protect pre-existing files. DELETE_ON_CLOSE
+    ; also cleans up if the installer exits during this check.
+    System::Call 'kernel32::CreateFileW(w r4, i 0x40010000, i 0, p 0, i 1, i 0x04000100, p 0) p.r2'
+    StrCpy $4 0
+    StrCmp $2 -1 done
+    ClearErrors
+    FileWrite $2 "W"
+    FileClose $2
+    IfErrors done
+    StrCpy $4 1
+done:
+FunctionEnd
+
+; Opening the existing file without truncating it tests the old uninstaller's
+; ability to remove it, including clearing read-only only if necessary.
+Function CheckLicense
+    System::Call 'kernel32::GetFileAttributesW(w r5) i.r1 ?e'
+    Pop $2
+    ${If} $1 == -1
+        StrCmp $2 2 done ; ERROR_FILE_NOT_FOUND
+        StrCmp $2 3 done blocked ; ERROR_PATH_NOT_FOUND on an older release
+    ${EndIf}
+    IntOp $2 $1 & 0x410 ; directory or reparse point
+    StrCmp $2 0 0 blocked
+    StrCpy $2 0x10000 ; DELETE
+    IntOp $1 $1 & 1
+    ${If} $1 != 0
+        IntOp $2 $2 | 0x100 ; FILE_WRITE_ATTRIBUTES
+    ${EndIf}
+    System::Call 'kernel32::CreateFileW(w r5, i r2, i 0, p 0, i 3, i 0, p 0) p.r1'
+    StrCmp $1 -1 blocked
+    System::Call 'kernel32::CloseHandle(p r1)'
+done:
+    Return
+blocked:
+    MessageBox MB_ICONSTOP "无法替换旧安装中的文件：$\r$\n$5$\r$\n请关闭占用此文件的程序，并确认当前账户有权修改旧安装目录，然后重试。" /SD IDOK
+    SetErrorLevel 2
+    Abort
+FunctionEnd
+
+!macro CheckPackageLicense relativePath
+    StrCpy $5 "$3\${relativePath}"
+    Call CheckLicense
+!macroend
+
+; Called both on leaving the directory page and before a silent or interactive upgrade.
 Function CheckDestination
+    ClearErrors
+    CreateDirectory "$INSTDIR"
+    IfErrors unwritable
+    ; FILE_LIST_DIRECTORY and FILE_ADD_SUBDIRECTORY are independent of creating files.
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR", i 5, i 7, p 0, i 3, i 0x02000000, p 0) p.r1'
+    StrCmp $1 -1 unwritable
+    System::Call 'kernel32::CloseHandle(p r1)'
+
     ReadRegStr $3 HKCU "Software\Weave Studio" "InstallDir"
     ${If} $INSTDIR == $3
     ${AndIf} ${FileExists} "$INSTDIR\WeaveStudio.exe"
     ${AndIf} ${FileExists} "$INSTDIR\uninstall.exe"
-        Return
+        Goto probe
     ${EndIf}
     ClearErrors
     FindFirst $1 $2 "$INSTDIR\*"
@@ -56,13 +113,53 @@ Function CheckDestination
         ${If} $2 != "."
         ${AndIf} $2 != ".."
             FindClose $1
-            MessageBox MB_ICONSTOP "所选目录已有文件。请返回并选择一个新的空目录。" /SD IDOK
+            MessageBox MB_ICONSTOP "所选目录已有文件：$\r$\n$INSTDIR$\r$\n请选择一个新的空目录。" /SD IDOK
             SetErrorLevel 2
             Abort
         ${EndIf}
         FindNext $1 $2
     ${Loop}
     FindClose $1
+
+probe:
+    System::Call 'ole32::CoCreateGuid(g .r1) i.r2'
+    StrCmp $2 0 0 unwritable
+    StrCpy $4 "$INSTDIR\.weave-$1.tmp"
+    Call ProbeFile
+    StrCmp $4 0 unwritable
+    ; Test inherited ACLs only when the parent grants FILE_DELETE_CHILD, so even
+    ; a child with a restrictive ACL can be removed. Modify-only folders can also
+    ; allow deletion through each child's own ACL.
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR", i 0x40, i 7, p 0, i 3, i 0x02000000, p 0) p.r2'
+    StrCmp $2 -1 licenses
+    System::Call 'kernel32::CloseHandle(p r2)'
+    StrCpy $5 "$INSTDIR\.weave-$1.dir"
+    System::Call 'kernel32::CreateDirectoryW(w r5, p 0) i.r2'
+    StrCmp $2 0 unwritable
+    StrCpy $4 "$5\write.tmp"
+    Call ProbeFile
+    System::Call 'kernel32::RemoveDirectoryW(w r5) i.r2'
+    StrCmp $4 0 unwritable
+    StrCmp $2 0 unwritable
+
+licenses:
+    ; The previous uninstaller runs even when moving to another directory. Check its
+    ; package-owned licenses before it can close the app or remove any application files.
+    ${If} $3 != ""
+    ${AndIf} ${FileExists} "$3\WeaveStudio.exe"
+    ${AndIf} ${FileExists} "$3\uninstall.exe"
+        !insertmacro CheckPackageLicense "LICENSE.txt"
+        !insertmacro CheckPackageLicense "git\LICENSE.txt"
+        !insertmacro CheckPackageLicense "git\usr\share\licenses\libopenssl\LICENSE.txt"
+        !insertmacro CheckPackageLicense "runtime\node_modules\npm\node_modules\signal-exit\LICENSE.txt"
+        !insertmacro CheckPackageLicense "server\node_modules\koffi\LICENSE.txt"
+    ${EndIf}
+    SetErrorLevel 0
+    Return
+unwritable:
+    MessageBox MB_ICONSTOP "当前账户无法在此目录写入安装文件或创建、移除子目录：$\r$\n$INSTDIR$\r$\n请选择有写入权限的空目录，例如：$\r$\n$LOCALAPPDATA\Programs\Weave Studio" /SD IDOK
+    SetErrorLevel 2
+    Abort
 FunctionEnd
 
 Section "Weave Studio"
@@ -70,18 +167,29 @@ Section "Weave Studio"
     Call CheckDestination
     ReadRegStr $0 HKCU "Software\Weave Studio" "InstallDir"
     ${If} $0 != ""
+    ${AndIf} ${FileExists} "$0\WeaveStudio.exe"
     ${AndIf} ${FileExists} "$0\uninstall.exe"
+        ClearErrors
         ExecWait '"$0\uninstall.exe" /S _?=$0' $1
-        ${If} $1 != 0
+        ${If} ${Errors}
+        ${OrIf} $1 != 0
             MessageBox MB_ICONSTOP "请退出正在运行的 Weave Studio，再重新安装。" /SD IDOK
+            SetErrorLevel 1
             Abort
         ${EndIf}
         Delete "$0\uninstall.exe"
         RMDir "$0"
     ${EndIf}
+    ; NSIS may abort inside a native extraction instruction before reaching IfErrors.
+    SetErrorLevel 3
+    ClearErrors
     SetOutPath "$INSTDIR"
+    IfErrors extractionFailed
+    SetOverwrite try
     File /r "${PAYLOAD}\*.*"
+    IfErrors extractionFailed
     WriteUninstaller "$INSTDIR\uninstall.exe"
+    IfErrors extractionFailed
     CreateDirectory "$SMPROGRAMS\Weave Studio"
     CreateShortCut "$SMPROGRAMS\Weave Studio\Weave Studio.lnk" "$INSTDIR\WeaveStudio.exe"
     CreateShortCut "$SMPROGRAMS\Weave Studio\卸载 Weave Studio.lnk" "$INSTDIR\uninstall.exe"
@@ -96,6 +204,13 @@ Section "Weave Studio"
     WriteRegStr HKCU "${UNINSTALL_REG}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
     WriteRegDWORD HKCU "${UNINSTALL_REG}" "NoModify" 1
     WriteRegDWORD HKCU "${UNINSTALL_REG}" "NoRepair" 1
+    SetErrorLevel 0
+    Goto complete
+extractionFailed:
+    MessageBox MB_ICONSTOP "未能完整写入安装文件：$\r$\n$INSTDIR$\r$\n请检查可用空间和写入权限，然后重新运行安装程序并选择一个新的空目录。" /SD IDOK
+    SetErrorLevel 3
+    Abort
+complete:
 SectionEnd
 
 Section "Uninstall"
