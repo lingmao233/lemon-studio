@@ -6,12 +6,11 @@ import {
   ChevronRightIcon,
   GalleryHorizontalEndIcon,
   InfoIcon,
-  LockKeyholeIcon,
   StarIcon,
   XIcon,
 } from "lucide-react";
-import { type CSSProperties, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { observeResize } from "~/lib/observeResize";
+import type { CSSProperties } from "react";
+import { useWeaveCardFan } from "./useWeaveCardFan";
 import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "../../providerInstances";
 import { describeUnavailableInstance } from "../chat/ModelPickerSidebar";
 import { Button } from "../ui/button";
@@ -32,7 +31,14 @@ export function roleCardArt(entry: ProviderInstanceEntry, config: unknown): Art 
   if (entry.driverKind === "antigravity") return "antigravity";
   if (entry.driverKind !== "acpRegistry") return "custom";
   const local = config && typeof config === "object" ? config : null;
-  if (local && "gateway" in local) return "custom";
+  if (local && "gateway" in local) {
+    const name = entry.displayName.trim();
+    if (/^(?:ds|dsh|deep[ -]?seek|深度求索)(?:$|[\s._/-])/iu.test(name)) return "dsh";
+    if (/^codex(?:$|[\s._/-])/iu.test(name)) return "codex";
+    if (/^claude(?:$|[\s._/-])/iu.test(name)) return "claude";
+    if (/^(?:antigravity|gemini|反重力)(?:$|[\s._/-])/iu.test(name)) return "antigravity";
+    return "custom";
+  }
   if (local && "commandPath" in local && typeof local.commandPath === "string") {
     const name = local.commandPath.trim().replace(/^"|"$/gu, "").split(/[\\/]/u).at(-1);
     if (/^(?:dsh(?:\.cmd|\.exe)?|DeepSeek Harness\.exe)$/iu.test(name ?? "")) return "dsh";
@@ -72,35 +78,22 @@ export function WeaveProviderCards(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const track = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: true, end: false });
-  const selected = props.entries.find((entry) => entry.instanceId === props.selectedInstanceId);
   const gallery = props.view === "gallery";
+  const selectedIndex = props.entries.findIndex(
+    (entry) => entry.instanceId === props.selectedInstanceId,
+  );
+  const selected = props.entries[selectedIndex];
   const count = props.entries.length;
-  const measureEdges = () => {
-    const list = track.current;
-    if (!list) return;
-    const start = list.scrollLeft <= 1;
-    const end = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
-    setEdges((old) => (old.start === start && old.end === end ? old : { start, end }));
-  };
-  const measureResize = useEffectEvent(measureEdges);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- viewport and track bounds determine which scroll buttons are available
-  useLayoutEffect(() => {
-    const list = track.current;
-    if (!list || !gallery || count === 0) return;
-    return observeResize([list, ...list.children], measureResize);
-  }, [gallery, count]);
-  const scroll = (forward: boolean) => {
-    const list = track.current;
-    const card = list?.firstElementChild;
-    if (!card || !list) return;
-    const step = card.getBoundingClientRect().width + parseFloat(getComputedStyle(list).columnGap);
-    list.scrollBy({
-      left: forward ? step : -step,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
-  };
+  // Rotate the presentation order once around the selected service. Even the first provider
+  // in the saved catalogue can open between two neighbours without cloning any controls.
+  const center = count > 2 ? Math.floor((count - 1) / 2) : Math.max(0, selectedIndex);
+  const start = count ? (Math.max(0, selectedIndex) - center + count) % count : 0;
+  const cards = gallery
+    ? [...props.entries.slice(start), ...props.entries.slice(0, start)]
+    : selected
+      ? [selected]
+      : [];
+  const { viewport, carousel, edges } = useWeaveCardFan(gallery, count, center);
   return (
     <>
       <div className="weave-cards-head">
@@ -131,7 +124,7 @@ export function WeaveProviderCards(props: {
                 size="icon-sm"
                 aria-label={gt("Previous provider card")}
                 disabled={edges.start}
-                onClick={() => scroll(false)}
+                onClick={() => carousel.current?.scrollPrev()}
               >
                 <ChevronLeftIcon aria-hidden="true" />
               </Button>
@@ -141,7 +134,7 @@ export function WeaveProviderCards(props: {
                 size="icon-sm"
                 aria-label={gt("Next provider card")}
                 disabled={edges.end}
-                onClick={() => scroll(true)}
+                onClick={() => carousel.current?.scrollNext()}
               >
                 <ChevronRightIcon aria-hidden="true" />
               </Button>
@@ -173,82 +166,96 @@ export function WeaveProviderCards(props: {
       </div>
       {props.view !== "results" && (
         <Toolbar.Root
-          ref={track}
+          ref={viewport}
           orientation="horizontal"
           className="weave-card-track"
           aria-label={gt("Provider cards")}
           data-model-picker-sidebar="true"
           data-weave-provider-cards=""
-          onScroll={measureEdges}
         >
-          {(gallery ? props.entries : selected ? [selected] : []).map((entry) => {
-            const locked = !gallery && selected?.instanceId === entry.instanceId;
-            const kind = props.deck.artwork(entry);
-            const duplicateName = props.entries.some(
-              (other) =>
-                other.instanceId !== entry.instanceId && other.displayName === entry.displayName,
-            );
-            const accessibleName = duplicateName
-              ? `${entry.displayName} · ${entry.instanceId}`
-              : entry.displayName;
-            const seed =
-              kind === "custom" && !entry.accentColor
-                ? Array.from(entry.instanceId).reduce(
-                    (hash, ch) => (Math.imul(hash, 31) + ch.charCodeAt(0)) >>> 0,
-                    0,
+          <div className="weave-fan-hand">
+            {cards.map((entry, index) => {
+              const locked = !gallery && selected?.instanceId === entry.instanceId;
+              const kind = props.deck.artwork(entry);
+              const duplicateName = props.entries.some(
+                (other) =>
+                  other.instanceId !== entry.instanceId && other.displayName === entry.displayName,
+              );
+              const accessibleName = duplicateName
+                ? `${entry.displayName} · ${entry.instanceId}`
+                : entry.displayName;
+              const seed =
+                kind === "custom" && !entry.accentColor
+                  ? Array.from(entry.instanceId).reduce(
+                      (hash, ch) => (Math.imul(hash, 31) + ch.charCodeAt(0)) >>> 0,
+                      0,
+                    )
+                  : 0;
+              const accent =
+                entry.accentColor ??
+                (kind === "custom"
+                  ? ["#bd79a8", "#d59365", "#6c9ecc", "#78aa9a", "#a288c4", "#d1a466"][seed % 6]
+                  : undefined);
+              const unavailable = !isProviderInstancePickerReady(entry);
+              const contextDisabled = props.disabledIds?.has(entry.instanceId);
+              const disabled =
+                contextDisabled ||
+                (unavailable && !props.selectableUnavailableIds?.has(entry.instanceId));
+              const notice = contextDisabled
+                ? gt(
+                    "{provider} is unavailable in this thread. Start a new thread to switch providers.",
+                    { provider: entry.displayName },
                   )
-                : 0;
-            const accent =
-              entry.accentColor ??
-              (kind === "custom"
-                ? ["#bd79a8", "#d59365", "#6c9ecc", "#78aa9a", "#a288c4", "#d1a466"][seed % 6]
-                : undefined);
-            const unavailable = !isProviderInstancePickerReady(entry);
-            const contextDisabled = props.disabledIds?.has(entry.instanceId);
-            const disabled =
-              contextDisabled ||
-              (unavailable && !props.selectableUnavailableIds?.has(entry.instanceId));
-            const notice = contextDisabled
-              ? gt(
-                  "{provider} is unavailable in this thread. Start a new thread to switch providers.",
-                  { provider: entry.displayName },
-                )
-              : unavailable
-                ? describeUnavailableInstance(entry, messages)
-                : accessibleName;
-            return (
-              <Toolbar.Button
-                key={entry.instanceId}
-                type="button"
-                className="weave-provider-card"
-                data-model-picker-provider={entry.instanceId}
-                data-art={kind}
-                style={accent ? ({ "--weave-accent": accent } as CSSProperties) : undefined}
-                disabled={disabled}
-                aria-label={disabled ? notice : accessibleName}
-                aria-pressed={locked}
-                title={notice}
-                onClick={() => {
-                  if (!locked) props.onSelect(entry.instanceId);
-                }}
-              >
-                <span className="weave-card-sky" aria-hidden="true" />
-                <img className="weave-card-portrait" src={artwork[kind]} alt="" draggable={false} />
-                {locked && (
-                  <span className="weave-card-pin">
-                    <LockKeyholeIcon aria-hidden="true" />
-                    {gt("Locked")}
-                  </span>
-                )}
-                <span className="weave-card-name">
-                  {entry.displayName}
-                  {duplicateName && (
-                    <small className="block truncate font-normal">{entry.instanceId}</small>
-                  )}
-                </span>
-              </Toolbar.Button>
-            );
-          })}
+                : unavailable
+                  ? describeUnavailableInstance(entry, messages)
+                  : accessibleName;
+              return (
+                <div className="weave-fan-slide" key={entry.instanceId}>
+                  <Toolbar.Button
+                    type="button"
+                    className="weave-provider-card"
+                    data-model-picker-provider={entry.instanceId}
+                    data-art={kind}
+                    style={accent ? ({ "--weave-accent": accent } as CSSProperties) : undefined}
+                    disabled={disabled}
+                    aria-label={disabled ? notice : accessibleName}
+                    aria-pressed={locked}
+                    title={notice}
+                    onFocus={(event) => {
+                      if (gallery && event.currentTarget.matches(":focus-visible")) {
+                        carousel.current?.scrollTo(index, true);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (!gallery || disabled || (event.key !== "Enter" && event.key !== " "))
+                        return;
+                      // Embla suppresses the next mouse click after a drag. Activate keyboard
+                      // selections independently, including when that drag ended off the card.
+                      event.preventDefault();
+                      if (!event.repeat) props.onSelect(entry.instanceId);
+                    }}
+                    onClick={() => {
+                      if (!locked) props.onSelect(entry.instanceId);
+                    }}
+                  >
+                    <span className="weave-card-sky" aria-hidden="true" />
+                    <img
+                      className="weave-card-portrait"
+                      src={artwork[kind]}
+                      alt=""
+                      draggable={false}
+                    />
+                    <span className="weave-card-name">
+                      {entry.displayName}
+                      {duplicateName && (
+                        <small className="block truncate font-normal">{entry.instanceId}</small>
+                      )}
+                    </span>
+                  </Toolbar.Button>
+                </div>
+              );
+            })}
+          </div>
         </Toolbar.Root>
       )}
     </>

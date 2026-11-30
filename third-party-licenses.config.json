@@ -257,6 +257,15 @@
   ],
   "packageOverrides": [
     {
+      "name": "embla-carousel",
+      "version": "8.6.0",
+      "sourceUrl": "https://github.com/davidjerleke/embla-carousel",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) David Jerleke."]
+      }
+    },
+    {
       "name": "entities",
       "version": "8.1.0",
       "license": "BSD-2-Clause",

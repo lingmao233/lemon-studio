@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
 import { useState, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -235,39 +235,163 @@ function reset() {
   state.refresh.mockReset().mockReturnValue(Effect.succeed({ providers: [] }));
 }
 
+async function openProviderCard(name: string) {
+  const card = page.getByRole("button", { name, exact: true });
+  const rail = page.getByRole("toolbar", { name: "Provider cards" });
+  const cards = Array.from(
+    rail.element().querySelectorAll<HTMLButtonElement>("[data-model-picker-provider]"),
+  );
+  const target = cards.indexOf(card.element() as HTMLButtonElement);
+  const center = cards.findIndex((item) => item.dataset.fanCentered === "true");
+  const direction = Math.sign(target - center);
+  for (let i = center; i !== target; i += direction) {
+    await page
+      .getByRole("button", {
+        name: direction > 0 ? "Next provider card" : "Previous provider card",
+      })
+      .click();
+    await expect
+      .element(rail)
+      .toHaveAttribute("data-fan-center", cards[i + direction]!.dataset.modelPickerProvider!);
+  }
+  await card.click();
+}
+
 describe("New chat collaboration", () => {
-  it("browses provider cards by scrolling and keyboard without changing either role", async () => {
+  it.each([390, 1100])(
+    "fans cards outward and snaps a mouse drag without changing either role at %dpx",
+    async (width) => {
+      reset();
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      await page.viewport(width, 844);
+      await using _viewport = {
+        [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+      };
+      await using screen = await render(
+        <Draft initialProjectId="project" initialPlanner={prior} />,
+      );
+      const plan = screen.getByRole("button", { name: "Planning model", exact: true });
+      const worker = screen.getByRole("button", { name: "Execution model", exact: true });
+      await plan.click();
+      const rail = page.getByRole("toolbar", { name: "Provider cards" });
+      await expect.element(rail).toHaveAttribute("data-fan-center", instanceId);
+      const original = rail.element().getAttribute("data-fan-center")!;
+      const firstCard = rail
+        .element()
+        .querySelector<HTMLButtonElement>('[data-fan-centered="true"]')!;
+      const cards = Array.from(
+        rail.element().querySelectorAll<HTMLElement>("[data-model-picker-provider]"),
+      );
+      const turn = (card: HTMLElement) =>
+        new DOMMatrixReadOnly(getComputedStyle(card).transform).m12;
+      // Verify the rendered transforms. The top of each neighbouring card tilts away from the centre.
+      await expect
+        .poll(() => {
+          const center = cards.findIndex((card) => card.dataset.fanCentered === "true");
+          if (center <= 0 || center >= cards.length - 1) return false;
+          return (
+            turn(cards[center - 1]!) < -0.01 &&
+            Math.abs(turn(cards[center]!)) < 0.01 &&
+            turn(cards[center + 1]!) > 0.01
+          );
+        })
+        .toBe(true);
+      const start = firstCard.getBoundingClientRect();
+      const frame = window.frameElement?.getBoundingClientRect();
+      const middle = start.left + start.width / 2 + (frame?.left ?? 0);
+      const y = start.top + start.height / 2 + (frame?.top ?? 0);
+      const mouse = (type: "mousePressed" | "mouseMoved" | "mouseReleased", offset: number) =>
+        cdp().send("Input.dispatchMouseEvent", {
+          type,
+          x: middle + offset,
+          y,
+          button: "left",
+          buttons: type === "mouseReleased" ? 0 : 1,
+          clickCount: 1,
+        });
+      await mouse("mousePressed", 0);
+      const distance = width < 500 ? 88 : 140;
+      for (const step of [0.15, 0.4, 0.7, 1]) await mouse("mouseMoved", -distance * step);
+      await mouse("mouseReleased", -distance);
+      await expect.element(rail).not.toHaveAttribute("data-fan-center", original);
+      await expect.element(page.getByRole("option")).not.toBeInTheDocument();
+      await expect.element(plan).toHaveTextContent("Planning model A");
+      await expect.element(worker).toHaveTextContent("Builder default");
+      const dsh = page.getByRole("button", { name: "DeepSeek Harness", exact: true });
+      (dsh.element() as HTMLButtonElement).focus();
+      await userEvent.keyboard("{ArrowRight}");
+      expect(document.activeElement).not.toBe(dsh.element());
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect.element(dsh).toHaveFocus();
+      await expect
+        .element(page.getByRole("option", { name: /DeepSeek Flash/ }))
+        .not.toBeInTheDocument();
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByRole("option", { name: /DeepSeek Flash/ })).toBeVisible();
+      await expect.element(plan).toHaveTextContent("Planning model A");
+      await userEvent.keyboard("{Escape}");
+      await expect.element(plan).toHaveTextContent("Planning model A");
+      await expect.element(worker).toHaveTextContent("Builder default");
+    },
+  );
+  it("opens a side card's details when its exposed portrait is clicked", async () => {
     reset();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(390, 844);
+    await page.viewport(1000, 760);
     await using _viewport = {
       [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
     };
-    await using screen = await render(<Draft initialProjectId="project" initialPlanner={prior} />);
+    await using screen = await render(
+      <Draft
+        initialProjectId="project"
+        initialPlanner={{ instanceId: dshInstanceId, model: "relay/coder" }}
+      />,
+    );
     const plan = screen.getByRole("button", { name: "Planning model", exact: true });
-    const worker = screen.getByRole("button", { name: "Execution model", exact: true });
     await plan.click();
-    const firstCard = page.getByRole("button", { name: "Codex", exact: true });
-    await expect.element(firstCard).toBeVisible();
-    const rail = page.getByRole("toolbar", { name: "Provider cards" }).element() as HTMLElement;
-    expect(rail.scrollWidth).toBeGreaterThan(rail.clientWidth);
-    rail.scrollTo({ left: rail.scrollWidth, behavior: "instant" });
-    expect(rail.scrollLeft).toBeGreaterThan(0);
-    const dsh = page.getByRole("button", { name: "DeepSeek Harness", exact: true });
-    (dsh.element() as HTMLButtonElement).focus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(document.activeElement).not.toBe(dsh.element());
-    await userEvent.keyboard("{ArrowLeft}");
-    await expect.element(dsh).toHaveFocus();
-    await expect
-      .element(page.getByRole("option", { name: /DeepSeek Flash/ }))
-      .not.toBeInTheDocument();
-    await userEvent.keyboard("{Enter}");
-    await expect.element(page.getByRole("option", { name: /DeepSeek Flash/ })).toBeVisible();
-    await expect.element(plan).toHaveTextContent("Planning model A");
-    await userEvent.keyboard("{Escape}");
-    await expect.element(plan).toHaveTextContent("Planning model A");
-    await expect.element(worker).toHaveTextContent("Builder default");
+    const rail = page.getByRole("toolbar", { name: "Provider cards" });
+    await expect.element(rail).toHaveAttribute("data-fan-center", dshInstanceId);
+    const buttons = Array.from(
+      rail.element().querySelectorAll<HTMLButtonElement>("[data-model-picker-provider]"),
+    );
+    const current = buttons.findIndex((card) => card.dataset.modelPickerProvider === dshInstanceId);
+    const neighbour = buttons[current - 1]!;
+    const visiblePortrait = () => {
+      const b = neighbour.getBoundingClientRect();
+      const y = b.top + b.height * 0.45;
+      let exposed: Array<{ x: number; y: number }> = [];
+      for (let x = Math.max(b.left + 4, 0); x < b.right; x += 4) {
+        if (document.elementFromPoint(x, y)?.closest("button") === neighbour) {
+          exposed.push({ x, y });
+        } else if (exposed.length >= 7) {
+          break;
+        } else {
+          exposed = [];
+        }
+      }
+      return exposed;
+    };
+    await expect.poll(() => visiblePortrait().length).toBeGreaterThanOrEqual(7);
+    const exposed = visiblePortrait();
+    const point = exposed[Math.floor(exposed.length / 2)]!;
+    const frame = window.frameElement?.getBoundingClientRect();
+    for (const type of ["mousePressed", "mouseReleased"] as const) {
+      await cdp().send("Input.dispatchMouseEvent", {
+        type,
+        x: point.x + (frame?.left ?? 0),
+        y: point.y + (frame?.top ?? 0),
+        button: "left",
+        buttons: type === "mousePressed" ? 1 : 0,
+        clickCount: 1,
+      });
+    }
+    await expect.element(page.getByRole("option").first()).toBeVisible();
+    const pinned = page.getByRole("button", {
+      name: neighbour.getAttribute("aria-label")!,
+      exact: true,
+    });
+    await expect.element(pinned).toHaveAttribute("aria-pressed", "true");
+    expect(plan.element().textContent).toContain("Relay coder");
   });
   it("routes the same model ID independently through two locked gateway cards", async () => {
     reset();
@@ -369,7 +493,7 @@ describe("New chat collaboration", () => {
       .element(plan.getByRole("button", { name: "Reasoning effort" }))
       .toHaveTextContent("Reasoning effort · High");
     await worker.getByRole("button", { name: "Execution model" }).click();
-    await page.getByRole("button", { name: "DeepSeek Harness", exact: true }).click();
+    await openProviderCard("DeepSeek Harness");
     await page.getByRole("option", { name: /Relay coder/ }).click();
     await page.getByRole("radio", { name: "Deep", exact: true }).click();
     await userEvent.keyboard("{Escape}");
@@ -405,7 +529,7 @@ describe("New chat collaboration", () => {
     await page.getByRole("button", { name: "Codex", exact: true }).click();
     await page.getByRole("radio", { name: "High", exact: true }).click();
     await page.getByRole("button", { name: "Browse provider cards", exact: true }).click();
-    await page.getByRole("button", { name: "DeepSeek Harness", exact: true }).click();
+    await openProviderCard("DeepSeek Harness");
     await page.getByRole("option", { name: /DeepSeek Flash/ }).click();
     await expect
       .element(page.getByText("This model does not report any reasoning levels."))

@@ -1,49 +1,30 @@
 Weave Studio 模型彩卡 · 插画来源与授权
 
-彩卡使用独立作者绘制或生成的角色作为选择标识。Codex、Antigravity 和自定义服务使用通用角色。产品名称用于标明可选择的服务，各品牌的商标与这些插画的授权分别归各自权利人。
+Antigravity · antigravity.webp
+原作  Antigravity Hakimi Theme 项目的 hero.webp，作者署名 Antigravity Hakimi Theme Contributors。项目说明将视觉构图设计署名为小克，将动态渲染与工程实现署名为哈基米。
+原图  https://github.com/qq13113013831-web/antigravity-hakimi-theme/blob/c41a24e9538337c7ca9862ed47b6b5dcc133906e/assets/hero.webp
+项目许可  https://github.com/qq13113013831-web/antigravity-hakimi-theme/blob/c41a24e9538337c7ca9862ed47b6b5dcc133906e/LICENSE
+使用说明  https://github.com/qq13113013831-web/antigravity-hakimi-theme/blob/c41a24e9538337c7ca9862ed47b6b5dcc133906e/README.md
+原图 SHA-256  97e156610de820a451174f80a079aa53dfb427a1420762be11d3f8f22172dd62
+加工  原画等比例缩放并补透明边距，保留颜色与原始构图。项目公布 MIT 许可，完整条款见下文。
 
 Claude · claude.webp
-作者  MX1951
-原作  《原生家庭有些不好的Claude》，投稿 #8，第七张。作者在原投稿中标注自行创作或生成，授权为 CC0 1.0。
+服装与造型参考  MX1951《原生家庭有些不好的Claude》，投稿 #8 第七张立绘。作者将这张自行创作或生成的图片以 CC0 1.0 发布。
 作者投稿  https://github.com/lmy414/ai-girl-stickers/issues/8
-原始附件  https://github.com/user-attachments/assets/24a40502-ea62-4d94-820c-06130d090012
-固定版本  https://github.com/lmy414/ai-girl-stickers/blob/e4f7babbdbafdc16b3ad31f3816b174daed6adc1/dist/submissions/originals/claude/issue-08-007.png
+固定原图  https://github.com/lmy414/ai-girl-stickers/blob/e4f7babbdbafdc16b3ad31f3816b174daed6adc1/dist/submissions/originals/claude/issue-08-007.png
 原图 SHA-256  879b7716aa9eaa2c10132956787022ccb9f0bcce9363fd4c2d0ac6480c290061
-加工  去除与画面边缘相连的浅色底，保留人物亮部，裁切上半身并缩为 320 × 400 WebP。
+加工  以原图和主题视觉为参考，为 Weave 重新生成白色无五官、低对比暖紫色块、双发带、礼裙与折扇的半身立绘。CC0 全文见下文。
 
-DeepSeek Harness · dsh.webp
-作者  ming（GitHub 用户 Mng12345）
-原作  dsh-desktop-pet-codex 的 pet.png。作者在该项目的许可证中明确包含这张原画。
-固定版本  https://github.com/Mng12345/dsh-desktop-pet-codex/blob/5ed0739e34090115499e0c409d796b9a8cf5fc7e/pet-app/public/pet.png
-授权  https://github.com/Mng12345/dsh-desktop-pet-codex/blob/5ed0739e34090115499e0c409d796b9a8cf5fc7e/LICENSE
-原图 SHA-256  d8d6c079edfb9ea73a0083272b2020c76ed0a4454d443f160d218eda43cc8230
-加工  从透明 PNG 裁切人像并缩放为 320 × 400 WebP。
+DeepSeek Harness · dsh.webp    鲸尾女仆，蓝色短发、白色围裙和女仆头饰。
+Codex · codex.webp             银发龙娘，淡紫龙角、龙尾和披风。
+自定义服务 · custom.webp       档案师，青色短发、淡紫斗篷和书册。
+以上三张由 Weave Studio 使用图像生成工具按文字设定绘制，造型风格参考用户提供的 Hakimi 主题截图。四张新立绘均以透明 WebP 格式随应用提供。产品名称和标识归相应权利人所有。
 
-Antigravity · antigravity.webp
-原作  SpriteCook 的 Clockwork Owl，机械猫头鹰。
-固定版本  https://github.com/SpriteCook/spritecook-free-game-assets/blob/cd0db67d6f849c8d84e406a436aac76b733a7dba/examples/detailed-characters-anime/clockwork_owl.png
-原图 SHA-256  751a8b1e6a443c24e59a28c8e83d101178cd5eba8beebe8db653135a576ad027
-
-Codex · codex.webp
-原作  SpriteCook 的 Deepsea Knight，深海机甲骑士。
-固定版本  https://github.com/SpriteCook/spritecook-free-game-assets/blob/cd0db67d6f849c8d84e406a436aac76b733a7dba/examples/detailed-characters-anime/deepsea_knight.png
-原图 SHA-256  4d67a31df29943f445212e71fb622d57974665873ac9b23697b1e33a067684cb
-
-自定义服务 · custom.webp
-原作  SpriteCook 的 Mushroom Druid，蘑菇德鲁伊。
-固定版本  https://github.com/SpriteCook/spritecook-free-game-assets/blob/cd0db67d6f849c8d84e406a436aac76b733a7dba/examples/detailed-characters-anime/mushroom_druid.png
-原图 SHA-256  9c90e390aa061859a03e73444896b87c0e625cdc1a8b86b6d451f979306b0e92
-
-以上三幅通用角色出自 SpriteCook 的 Detailed Anime Characters 素材包。作者使用 SpriteCook.ai 辅助制作并将素材以 CC0 1.0 发布。Weave Studio 选取不同角色、裁取上半身、保留透明通道并缩放为 320 × 400 WebP。
-素材包授权  https://github.com/SpriteCook/spritecook-free-game-assets/blob/cd0db67d6f849c8d84e406a436aac76b733a7dba/examples/detailed-characters-anime/LICENSE.txt
-CC0 全文来源  https://github.com/SpriteCook/spritecook-free-game-assets/blob/cd0db67d6f849c8d84e406a436aac76b733a7dba/LICENSE
-CC0 官方文本  https://creativecommons.org/publicdomain/zero/1.0/legalcode
-
-DSH 原画的完整 MIT 许可证及作品说明
+Hakimi 主题公布的 MIT 许可全文
 
 MIT License
 
-Copyright (c) 2026 ming
+Copyright (c) 2026 Antigravity Hakimi Theme Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -63,12 +44,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
----
-
-The pose frames under pet-app/public/frames/ and pet-app/public/pet.png are
-original artwork by the copyright holder and are covered by the same licence.
-
-CC0 1.0 完整文本（Claude 及三张通用角色）
+Claude 原始参考图适用的 CC0 1.0 全文
 
 Creative Commons Legal Code
 
@@ -199,3 +175,28 @@ consents, permissions or other rights required for any use of the Work.
 d. Affirmer understands and acknowledges that Creative Commons is not a
 party to this document and has no duty or obligation with respect to this
 CC0 or use of the Work.
+
+拖动与吸附组件 · Embla Carousel 8.6.0
+https://github.com/davidjerleke/embla-carousel/tree/v8.6.0
+
+MIT License
+
+Copyright (c) David Jerleke.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

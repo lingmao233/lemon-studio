@@ -8,7 +8,7 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.8 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.8/Weave-Studio-0.1.8-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.8)
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.9 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.9/Weave-Studio-0.1.9-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.9)
 2. 从开始菜单打开 **Weave Studio**，或双击安装目录下的 `WeaveStudio.exe`。协作画布会在自己的桌面窗口中打开，首次默认使用简体中文。安装包内含 Node.js、npm 和 Git。桌面窗口使用 Microsoft WebView2，缺少该组件的电脑首次启动时需要联网安装。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。打开该项目的新会话，在输入框填写目标，分别选择 **决策模型** 和 **执行模型**，发送后即可在画布查看进度。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
@@ -42,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 ## 新建一次协作
 
 1. 在 T3 项目列表中添加要修改的本地 Git 仓库。程序会实际修改这个目录，首次体验可以用下面的测试项目。
-2. 在项目里打开新会话，填写目标。**决策模型** 负责出方案和验收，**执行模型** 负责改代码和跑测试。点各自的模型名称，左右滑动浏览角色彩卡，点一张锁定服务，再从卡片旁选择该服务的模型和思考强度。浏览卡片时，当前任务的模型保持原选择。自定义网关以各自保存的服务名称显示。
+2. 在项目里打开新会话，填写目标。**决策模型** 负责出方案和验收，**执行模型** 负责改代码和跑测试。点各自的模型名称，按住鼠标左右拖动扇形卡组，松手后卡牌会停在中间。单击一张卡打开详情，再从卡片旁选择该服务的模型和思考强度。浏览卡片时，当前任务的模型保持原选择。自定义网关以各自保存的服务名称显示。
 3. 在两个角色旁分别选择推理强度，也可以沿用提供方默认值。确认测试命令和最多执行轮数后发送。工作流会在当前项目运行测试，该项目需已装好测试依赖。也可以用 **Ctrl+K → 打开工作流 → 新建协作** 从运行列表选择项目并发起协作。
 4. 发送后会打开本次运行的画布。点方案节点看依赖，点测试节点看退出码、输出和 Git diff，点复核节点看决策模型给出的理由。可以打开关联会话、停止运行，或回到运行列表。
 
