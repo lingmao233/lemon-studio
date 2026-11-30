@@ -13076,5 +13076,11 @@
   "1979f422897b69b5": "Use installed DeepSeek Harness (DSH)",
   "e83db670e55a2e8f": "DSH executable",
   "f208dc28b07d3d06": "Weave looks for DeepSeek Harness on {environment}. For a custom installation, paste the full path to DeepSeek Harness.exe or the dsh command.",
-  "556377823db6e9fa": "Weave could not locate DeepSeek Harness. In this provider’s Runtime settings, set Executable to the full path of DeepSeek Harness.exe or your dsh command, then refresh the provider status."
+  "556377823db6e9fa": "Weave could not locate DeepSeek Harness. In this provider’s Runtime settings, set Executable to the full path of DeepSeek Harness.exe or your dsh command, then refresh the provider status.",
+  "71541a38beca6b90": "Two-model collaboration",
+  "95c7586614ba34be": "This worktree has not been created yet. Choose the current project folder to start a collaboration.",
+  "cf0d9de53ed45a98": "Use current project folder",
+  "55ef3baabf84c5ea": "Single-model chat",
+  "65634a52dcb1e229": "Add this worktree folder as a project to run a collaboration here.",
+  "6d93d8fdbf630fe5": "Collaboration settings"
 }

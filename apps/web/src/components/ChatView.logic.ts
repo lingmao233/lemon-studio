@@ -111,6 +111,30 @@ import {
 } from "../providerInstances";
 
 type ThreadProjection = EnvironmentThread["projection"];
+
+/** A saved conversation can offer collaboration until its first turn or other recorded work. */
+export function isUnusedCollaborationThread(projection: ThreadStructure | null): boolean {
+  if (projection === null) return false;
+  const { thread } = projection;
+  return (
+    thread.lineage.parentThreadId === null &&
+    !thread.lineage.sideChat &&
+    !thread.lineage.workflowStep &&
+    !thread.workflowRun &&
+    !thread.historyOrigin &&
+    !thread.delegatedFrom &&
+    !thread.forkedFrom &&
+    projection.runs.length === 0 &&
+    projection.messages.length === 0 &&
+    projection.providerTurns.length === 0 &&
+    projection.turnItems.length === 0 &&
+    projection.nodes.length === 0 &&
+    projection.runtimeRequests.length === 0 &&
+    projection.plans.length === 0 &&
+    projection.contextHandoffs.length === 0 &&
+    projection.contextTransfers.length === 0
+  );
+}
 type ThreadStructureRow = ThreadStructure["visibleTurnItems"][number];
 
 export const LAST_INVOKED_SCRIPT_BY_PROJECT_KEY = "t3code:last-invoked-script-by-project";

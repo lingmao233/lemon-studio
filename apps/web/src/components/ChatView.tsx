@@ -45,8 +45,11 @@ import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFind, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
+import { isTriagePrompt } from "@t3tools/shared/triagePrompt";
+import { Button } from "./ui/button";
 import {
   isThreadEnvironmentLocked,
+  isUnusedCollaborationThread,
   resolveDraftHeroState,
   resolveThreadErrorBanner,
 } from "./ChatView.logic";
@@ -140,6 +143,8 @@ import {
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
+  lazy,
+  Suspense,
   use,
   useEffect,
   useLayoutEffect,
@@ -472,6 +477,7 @@ type ChatViewProps =
 const DismissedFallbackWindowSchema = Schema.NullOr(Schema.String);
 
 const ignoreComposerFocus = () => {};
+const ChatCollaborationComposer = lazy(() => import("./chat/ChatCollaborationComposer"));
 
 export default function ChatView(props: ChatViewProps) {
   const gt = useGT();
@@ -680,6 +686,9 @@ export default function ChatView(props: ChatViewProps) {
     return draft ? composerDraftHasUserContent({ ...draft, prompt: "" }) : false;
   });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
+  const triageDraft = useComposerDraftStore(
+    (store) => draftId !== null && isTriagePrompt(store.getComposerDraft(draftId)?.prompt ?? ""),
+  );
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const composerImagesRef = useRef<ComposerImageAttachment[]>([]);
   const composerFilesRef = useRef<ComposerFileAttachment[]>([]);
@@ -2389,6 +2398,33 @@ export default function ChatView(props: ChatViewProps) {
   const envMode: DraftThreadEnvMode = canOverrideServerThreadEnvMode
     ? (pendingServerThreadEnvMode ?? draftThread?.envMode ?? derivedEnvMode)
     : derivedEnvMode;
+  const [composerMode, setComposerMode] = useState<{
+    threadKey: string;
+    collaboration: boolean;
+  } | null>(null);
+  const canChooseCollaboration =
+    serverConfig !== null &&
+    !embedded &&
+    !backgroundThread &&
+    !triageDraft &&
+    !activeThread?.workflowRun &&
+    !activeThread?.archivedAt &&
+    !composerHasNonPromptContent &&
+    !queuedRunEdit.isEditing &&
+    !backgroundSubmissionPending &&
+    !worktreeSetup &&
+    !isWorking &&
+    timelineEmpty &&
+    pendingApprovals.length === 0 &&
+    pendingUserInputs.length === 0 &&
+    (isLocalDraftThread ||
+      (threadSyncPhase === null &&
+        !activeThreadShell?.latestRun &&
+        isUnusedCollaborationThread(serverProjection)));
+  const explicitMode = composerMode?.threadKey === routeThreadKey ? composerMode : null;
+  const showChatCollaboration =
+    canChooseCollaboration &&
+    (explicitMode?.collaboration ?? serverConfig.settings.workflowsEnabled);
   const activeThreadBranch =
     canOverrideServerThreadEnvMode && pendingServerThreadBranchEntryForThread !== null
       ? pendingServerThreadBranchEntryForThread.branch
@@ -2936,7 +2972,7 @@ export default function ChatView(props: ChatViewProps) {
   });
 
   useChatShortcuts({
-    enabled: activeThreadId !== null && !backgroundThread,
+    enabled: activeThreadId !== null && !backgroundThread && !showChatCollaboration,
     embedded,
     composerElement: composerOverlayElement,
     keybindings,
@@ -3011,7 +3047,7 @@ export default function ChatView(props: ChatViewProps) {
     closeActiveRightPanelSurfaceStable,
   ]);
 
-  usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
+  usePasteToFocusComposer(embedded || showChatCollaboration ? null : activeThreadId, composerRef);
   // A delegated task is a remote thread's subagent.
   const isSubagentThread =
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
@@ -3758,7 +3794,9 @@ export default function ChatView(props: ChatViewProps) {
                   onIsAtEndChange={onIsAtEndChangeStable}
                   onViewportAttach={attachTimelineViewport}
                   onFooterGrow={onTimelineFooterGrowStable}
-                  hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
+                  hideEmptyPlaceholder={
+                    isDraftHeroState || threadDetailLoading || showChatCollaboration
+                  }
                   emptyPlaceholderInset={composerReservedHeight}
                   topFadeEnabled={!hasTimelineTopBanner}
                   {...(threadHistoryControls === undefined
@@ -3776,6 +3814,35 @@ export default function ChatView(props: ChatViewProps) {
               )}
             </div>
 
+            {canChooseCollaboration && (serverConfig.settings.workflowsEnabled || explicitMode) ? (
+              <Suspense fallback={null}>
+                <ChatCollaborationComposer
+                  key={JSON.stringify([routeThreadKey, activeProject?.id, activeWorktreePath])}
+                  visible={showChatCollaboration}
+                  draftTarget={composerDraftTarget}
+                  draftId={draftId}
+                  activeProjectRef={activeProjectRef}
+                  activeProjectTitle={activeProject?.title ?? null}
+                  environmentId={environmentId}
+                  initialProjectId={activeProjectIsScratch ? null : (activeProject?.id ?? null)}
+                  workspaceRoot={activeProjectIsScratch ? null : activeWorktreePath}
+                  initialPlanner={composerSelectedModelSelection ?? activeThread.modelSelection}
+                  needsWorktree={envMode === "worktree" && !activeWorktreePath}
+                  onUseProjectFolder={() => onEnvModeChangeStable("local")}
+                  onSingleChat={() =>
+                    setComposerMode({ threadKey: routeThreadKey, collaboration: false })
+                  }
+                  onStarted={(runId) => {
+                    if (currentRouteThreadKeyRef.current === routeThreadKey) {
+                      void navigate({
+                        to: "/workflows",
+                        search: { env: environmentId, run: runId },
+                      });
+                    }
+                  }}
+                />
+              </Suspense>
+            ) : null}
             <div
               {...workspaceAreaProps(
                 "composer",
@@ -3786,12 +3853,14 @@ export default function ChatView(props: ChatViewProps) {
                 setComposerOverlayElement(overlay);
                 attachFollowComposerOverlay(overlay);
               }}
-              inert={isRevertingCheckpoint}
+              inert={isRevertingCheckpoint || showChatCollaboration}
               data-chat-composer-overlay="true"
               className={
-                isDraftHeroState
-                  ? "pointer-events-none absolute inset-0 z-20 flex items-center [@media(max-height:34rem)]:items-end"
-                  : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
+                showChatCollaboration
+                  ? "hidden"
+                  : isDraftHeroState
+                    ? "pointer-events-none absolute inset-0 z-20 flex items-center [@media(max-height:34rem)]:items-end"
+                    : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
               }
             >
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
@@ -3828,6 +3897,19 @@ export default function ChatView(props: ChatViewProps) {
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
+                      {canChooseCollaboration && !showChatCollaboration ? (
+                        <div className="mb-2 flex justify-end">
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() =>
+                              setComposerMode({ threadKey: routeThreadKey, collaboration: true })
+                            }
+                          >
+                            {gt("Two-model collaboration")}
+                          </Button>
+                        </div>
+                      ) : null}
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}
@@ -3858,7 +3940,7 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                               />
                             ) : null}
-                            {!composerMounted ? null : (
+                            {!composerMounted || showChatCollaboration ? null : (
                               <ChatComposer
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}

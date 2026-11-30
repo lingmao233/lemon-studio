@@ -1,11 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ModelSelection } from "@t3tools/contracts";
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ArrowRightIcon, FileCode2Icon, GitBranchIcon } from "lucide-react";
-import { useRef, useState } from "react";
-import { useEnvironmentSettings } from "../../hooks/useSettings";
-import { randomUUID } from "../../lib/utils";
+import {
+  ArrowRightIcon,
+  ArrowUpIcon,
+  FileCode2Icon,
+  FolderIcon,
+  GitBranchIcon,
+  Settings2Icon,
+} from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { composerRequiresModifier } from "../../composer-logic";
+import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
+import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
+import { cn, randomUUID } from "../../lib/utils";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
 import { providerInstanceEntriesFor, isProviderInstancePickerReady } from "../../providerInstances";
 import { useProjects } from "../../state/entities";
@@ -26,21 +37,46 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { TEST_PRESETS } from "./weaveCanvas.logic";
 
 type TestPreset = keyof typeof TEST_PRESETS;
 type RoleSelection = Pick<ModelSelection, "model" | "instanceId">;
 
-export default function WeaveStartDialog({
-  environmentId,
-  onClose,
-  onStarted,
-}: {
+interface StartProps {
   environmentId: EnvironmentId;
-  onClose: () => void;
   onStarted: (runId: string) => void;
-}) {
+}
+
+interface ChatProps extends StartProps {
+  initialProjectId?: string | null;
+  workspaceRoot?: string | null;
+  initialPlanner?: RoleSelection | null;
+  goal: string;
+  onGoalChange: (goal: string) => void;
+  blockedReason?: string | null;
+}
+
+export function WeaveChatComposer(props: ChatProps) {
+  return <WeaveStartForm {...props} variant="chat" />;
+}
+
+export default function WeaveStartDialog(props: StartProps & { onClose: () => void }) {
+  return <WeaveStartForm {...props} variant="dialog" />;
+}
+
+function WeaveStartForm(
+  props:
+    | (ChatProps & { variant: "chat" })
+    | (StartProps & { variant: "dialog"; onClose: () => void }),
+) {
+  const { environmentId, onStarted } = props;
+  const chat = props.variant === "chat" ? props : null;
+  const id = useId();
+  const sendShortcut = useClientSettings((settings) => settings.sendShortcut);
+  const softwareKeyboardOpen = useSoftwareKeyboardOpen();
   const gt = useGT();
   const allProjects = useProjects();
   const projects = allProjects.filter(
@@ -55,7 +91,9 @@ export default function WeaveStartDialog({
     reportFailure: false,
   });
   const [projectId, setProjectId] = useState("");
-  const [goal, setGoal] = useState("");
+  const [dialogGoal, setDialogGoal] = useState("");
+  const goal = chat?.goal ?? dialogGoal;
+  const setGoal = chat?.onGoalChange ?? setDialogGoal;
   const [planChoice, setPlanChoice] = useState<RoleSelection | null>(null);
   const [workChoice, setWorkChoice] = useState<RoleSelection | null>(null);
   const [test, setTest] = useState<TestPreset>("node-test");
@@ -64,7 +102,19 @@ export default function WeaveStartDialog({
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const retry = useRef<{ payload: string; key: string } | null>(null);
-  const project = projects.find((p) => p.id === projectId) ?? projects[0];
+  const checkout = chat?.workspaceRoot
+    ? normalizeProjectPathForComparison(chat.workspaceRoot)
+    : null;
+  const locked = Boolean(chat?.initialProjectId || checkout);
+  const project = checkout
+    ? projects.find((p) => normalizeProjectPathForComparison(p.workspaceRoot) === checkout)
+    : (projects.find((p) => p.id === (chat?.initialProjectId ?? projectId)) ??
+      (chat ? undefined : projects[0]));
+  const blocked =
+    chat?.blockedReason ||
+    (checkout && !project
+      ? gt("Add this worktree folder as a project to run a collaboration here.")
+      : null);
   const entries = providerInstanceEntriesFor(providers, settings, project?.id ?? null);
   const fallback = scheduledTaskDefaultModel(settings, project ?? null, entries);
   const ready = (selection: RoleSelection | null) =>
@@ -73,12 +123,16 @@ export default function WeaveStartDialog({
     entries.some(
       (entry) => entry.instanceId === selection.instanceId && isProviderInstancePickerReady(entry),
     );
-  const planner = planChoice ?? fallback;
+  const initialPlanner = chat?.initialPlanner ?? null;
+  const planner = planChoice ?? (ready(initialPlanner) ? initialPlanner : fallback);
   const worker = workChoice ?? fallback;
   const maxRounds = Number(rounds);
   const valid =
     allowed &&
+    settings.workflowsEnabled &&
+    !blocked &&
     goal.trim() !== "" &&
+    goal.trim().length <= 32_768 &&
     project &&
     ready(planner) &&
     ready(worker) &&
@@ -120,7 +174,8 @@ export default function WeaveStartDialog({
     return instanceId ? (
       <ProviderModelPicker
         environmentId={environmentId}
-        workspaceCwd={project?.workspaceRoot ?? null}
+        workspaceCwd={project?.workspaceRoot ?? chat?.workspaceRoot ?? null}
+        {...(chat ? ({ size: "xs", triggerClassName: "max-w-full" } as const) : {})}
         activeInstanceId={instanceId}
         model={selection?.model ?? ""}
         lockedProvider={null}
@@ -140,11 +195,236 @@ export default function WeaveStartDialog({
       <span className="text-xs text-muted-foreground">{gt("No providers available")}</span>
     );
   };
+  const projectField = (
+    <div className="space-y-1.5">
+      <Label htmlFor={id + "-project"}>{gt("Project")}</Label>
+      {locked ? (
+        <div id={id + "-project"} className="text-sm font-medium">
+          {project?.title ?? chat?.workspaceRoot ?? gt("Choose a project first")}
+        </div>
+      ) : projects.length > 0 ? (
+        <Select
+          value={project?.id ?? null}
+          onValueChange={(id) => {
+            if (id) {
+              setProjectId(id);
+              setPlanChoice(null);
+              setWorkChoice(null);
+            }
+          }}
+        >
+          <SelectTrigger id={id + "-project"} disabled={busy}>
+            <SelectValue>{project?.title ?? gt("Select a project")}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            {projects.map((p) => (
+              <SelectItem key={p.id} value={p.id} label={p.title}>
+                <span className="block">{p.title}</span>
+                <span className="block max-w-80 truncate font-mono text-xs text-muted-foreground">
+                  {p.workspaceRoot}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {gt("Open a project on this server first.")}
+        </p>
+      )}
+      {project ? (
+        <p className="break-all font-mono text-xs text-muted-foreground">{project.workspaceRoot}</p>
+      ) : null}
+    </div>
+  );
+  const roleFields = (
+    <div className={cn("grid min-w-0 grid-cols-2", chat ? "gap-x-2 sm:gap-x-4" : "gap-3")}>
+      <div className={cn("min-w-0", !chat && "space-y-2 rounded-lg border p-3")}>
+        <div
+          className={cn(
+            "flex items-center gap-1.5 font-medium",
+            chat ? "px-1.5 text-xs text-muted-foreground" : "text-sm",
+          )}
+        >
+          <GitBranchIcon className={cn("text-info-foreground", chat ? "size-3" : "size-4")} />
+          {chat ? gt("Planning model") : gt("Planner")}
+        </div>
+        {modelPicker(gt("Planning model"), planner, setPlanChoice)}
+      </div>
+      <div className={cn("min-w-0", !chat && "space-y-2 rounded-lg border p-3")}>
+        <div
+          className={cn(
+            "flex items-center gap-1.5 font-medium",
+            chat ? "px-1.5 text-xs text-muted-foreground" : "text-sm",
+          )}
+        >
+          <FileCode2Icon className={cn("text-guest-foreground", chat ? "size-3" : "size-4")} />
+          {chat ? gt("Execution model") : gt("Worker")}
+        </div>
+        {modelPicker(gt("Execution model"), worker, setWorkChoice)}
+      </div>
+    </div>
+  );
+  const verificationFields = (
+    <div className="grid grid-cols-[1fr_7rem] gap-3">
+      <div className="space-y-1.5">
+        <Label htmlFor={id + "-test"}>{gt("Verification command")}</Label>
+        <Select
+          value={test}
+          onValueChange={(value) => {
+            if (value && Object.hasOwn(TEST_PRESETS, value)) setTest(value as TestPreset);
+          }}
+        >
+          <SelectTrigger id={id + "-test"} disabled={busy}>
+            <SelectValue>{TEST_PRESETS[test]}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            {Object.entries(TEST_PRESETS).map(([id, command]) => (
+              <SelectItem key={id} value={id} label={command}>
+                {command}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={id + "-rounds"}>{gt("Round limit")}</Label>
+        <Input
+          id={id + "-rounds"}
+          type="number"
+          min={1}
+          max={20}
+          step={1}
+          disabled={busy}
+          value={rounds}
+          onChange={(event) => setRounds(event.target.value)}
+        />
+      </div>
+    </div>
+  );
+  const status = (
+    <>
+      {!settings.workflowsEnabled && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          {gt("Workflows are off")} ·{" "}
+          <Link to="/settings/labs" className="underline">
+            {gt("Labs")}
+          </Link>
+        </p>
+      )}
+      {blocked && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          {blocked}
+        </p>
+      )}
+      {!allowed ? (
+        <p role="alert" className="text-sm text-destructive">
+          {gt("This connection cannot start a collaboration.")}
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-sm break-words text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+  const goalInput = (
+    <Textarea
+      id={id + "-goal"}
+      aria-label={gt("Goal")}
+      rows={chat ? 2 : 3}
+      unstyled={Boolean(chat)}
+      className={chat ? "block" : undefined}
+      value={goal}
+      disabled={busy}
+      maxLength={32_768}
+      onChange={(event) => setGoal(event.target.value)}
+      onKeyDown={
+        chat
+          ? (event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.altKey &&
+                !event.repeat &&
+                ((!softwareKeyboardOpen && !composerRequiresModifier(sendShortcut, goal)) ||
+                  event.ctrlKey ||
+                  event.metaKey) &&
+                !event.nativeEvent.isComposing &&
+                event.nativeEvent.keyCode !== 229
+              ) {
+                event.preventDefault();
+                if (valid) void submit();
+              }
+            }
+          : undefined
+      }
+      placeholder={gt("What should change, and how will you know it works?")}
+    />
+  );
+  if (props.variant === "chat") {
+    return (
+      <section
+        aria-label={gt("New collaboration")}
+        className="w-full min-w-0 space-y-2 rounded-2xl border border-border bg-background p-3 shadow-sm"
+      >
+        {goalInput}
+        <div className="flex flex-wrap items-end gap-x-2 gap-y-2">
+          <div className="min-w-0 flex-1 basis-58">{roleFields}</div>
+          <div className="ms-auto flex items-center gap-1">
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost-muted"
+                    aria-label={gt("Collaboration settings")}
+                    title={gt("Collaboration settings")}
+                  />
+                }
+              >
+                <Settings2Icon />
+              </PopoverTrigger>
+              <PopoverPopup
+                width="md"
+                align="end"
+                side="top"
+                className="max-w-[calc(100vw-1.5rem)]"
+              >
+                <div className="space-y-3">
+                  {(project || locked) && projectField}
+                  {verificationFields}
+                </div>
+              </PopoverPopup>
+            </Popover>
+            <Button
+              size="icon-sm-pill"
+              disabled={!valid || busy}
+              onClick={() => void submit()}
+              aria-label={busy ? gt("Starting…") : gt("Start collaboration")}
+              title={gt("Start collaboration")}
+            >
+              {busy ? <Spinner /> : <ArrowUpIcon />}
+            </Button>
+          </div>
+        </div>
+        {!project && !locked && <div className="border-t pt-2">{projectField}</div>}
+        {blocked && props.workspaceRoot && (
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <FolderIcon className="size-3.5 shrink-0" />
+            <span className="break-all">{props.workspaceRoot}</span>
+          </div>
+        )}
+        {status}
+      </section>
+    );
+  }
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !inFlight.current) onClose();
+        if (!open && !inFlight.current) props.onClose();
       }}
     >
       <DialogPopup>
@@ -157,119 +437,17 @@ export default function WeaveStartDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
+          {projectField}
           <div className="space-y-1.5">
-            <Label htmlFor="weave-project">{gt("Project")}</Label>
-            {project ? (
-              <Select
-                value={project.id}
-                onValueChange={(id) => {
-                  if (id) {
-                    setProjectId(id);
-                    setPlanChoice(null);
-                    setWorkChoice(null);
-                  }
-                }}
-              >
-                <SelectTrigger id="weave-project" disabled={busy}>
-                  <SelectValue>{project.title}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id} label={p.title}>
-                      <span className="block">{p.title}</span>
-                      <span className="block max-w-80 truncate font-mono text-xs text-muted-foreground">
-                        {p.workspaceRoot}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {gt("Open a project on this server first.")}
-              </p>
-            )}
-            {project ? (
-              <p className="break-all font-mono text-xs text-muted-foreground">
-                {project.workspaceRoot}
-              </p>
-            ) : null}
+            <Label htmlFor={id + "-goal"}>{gt("Goal")}</Label>
+            {goalInput}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="weave-goal">{gt("Goal")}</Label>
-            <Textarea
-              id="weave-goal"
-              rows={3}
-              disabled={busy}
-              value={goal}
-              onChange={(event) => setGoal(event.target.value)}
-              placeholder={gt("What should change, and how will you know it works?")}
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="min-w-0 space-y-2 rounded-lg border p-3">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <GitBranchIcon className="size-4 text-info-foreground" />
-                {gt("Planner")}
-              </div>
-              {modelPicker(gt("Planning model"), planner, setPlanChoice)}
-            </div>
-            <div className="min-w-0 space-y-2 rounded-lg border p-3">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <FileCode2Icon className="size-4 text-guest-foreground" />
-                {gt("Worker")}
-              </div>
-              {modelPicker(gt("Execution model"), worker, setWorkChoice)}
-            </div>
-          </div>
-          <div className="grid grid-cols-[1fr_7rem] gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="weave-test">{gt("Verification command")}</Label>
-              <Select
-                value={test}
-                onValueChange={(value) => {
-                  if (value && Object.hasOwn(TEST_PRESETS, value)) setTest(value as TestPreset);
-                }}
-              >
-                <SelectTrigger id="weave-test" disabled={busy}>
-                  <SelectValue>{TEST_PRESETS[test]}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {Object.entries(TEST_PRESETS).map(([id, command]) => (
-                    <SelectItem key={id} value={id} label={command}>
-                      {command}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="weave-rounds">{gt("Round limit")}</Label>
-              <Input
-                id="weave-rounds"
-                type="number"
-                min={1}
-                max={20}
-                step={1}
-                disabled={busy}
-                value={rounds}
-                onChange={(event) => setRounds(event.target.value)}
-              />
-            </div>
-          </div>
-          {!allowed ? (
-            <p role="alert" className="text-sm text-destructive">
-              {gt("This connection cannot start a collaboration.")}
-            </p>
-          ) : null}
-          {error ? (
-            <p role="alert" className="text-sm break-words text-destructive">
-              {error}
-            </p>
-          ) : null}
+          {roleFields}
+          {verificationFields}
+          {status}
         </DialogPanel>
         <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={onClose}>
+          <Button variant="outline" disabled={busy} onClick={props.onClose}>
             {gt("Cancel")}
           </Button>
           <Button disabled={!valid || busy} onClick={() => void submit()}>

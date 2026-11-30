@@ -8,9 +8,9 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.4 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.4/Weave-Studio-0.1.4-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.4)
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.5 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.5/Weave-Studio-0.1.5-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.5)
 2. 从开始菜单打开 **Weave Studio**，或双击安装目录下的 `WeaveStudio.exe`。协作画布会在自己的桌面窗口中打开，首次默认使用简体中文。安装包内含 Node.js、npm 和 Git。桌面窗口使用 Microsoft WebView2，缺少该组件的电脑首次启动时需要联网安装。
-3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。在命令面板选择 **打开工作流 → 新建协作**，分别指定规划模型和执行模型。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
+3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。打开该项目的新会话，在输入框填写目标，分别选择 **决策模型** 和 **执行模型**，发送后即可在画布查看进度。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
 关闭窗口后，协作任务会继续运行。再次双击 Weave Studio 或从通知区域选择 **打开协作画布** 即可返回。等当前任务结束后，选择 **退出 Weave Studio** 即可关闭本地服务。项目、运行记录和提供方设置沿用原有数据目录 `%LOCALAPPDATA%\WeaveStudio\data`。安装程序按当前 Windows 用户安装。
 
@@ -33,9 +33,11 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 ## 新建一次协作
 
 1. 在 T3 项目列表中添加要修改的本地 Git 仓库。程序会实际修改这个目录，首次体验可以用下面的测试项目。
-2. 打开命令面板（Ctrl+K），选择 **打开工作流**，点击 **新建协作**。可在设置中切换界面语言。
-3. 选项目、填写目标。分别选择规划模型、执行模型、测试套件和最多执行轮数。只有可用的客户端才能运行。测试命令在所选目录中执行，该项目需已装好运行测试所需的依赖。
-4. 打开运行记录，点击画布节点。方案节点展示依赖；测试节点展示退出码、输出和 Git diff；复核节点展示规划端给出的理由。可以打开关联的真实会话、停止运行，或回到运行列表。
+2. 在项目里打开新会话，填写目标。**决策模型** 负责出方案和验收，**执行模型** 负责改代码和跑测试。点各自的模型名称，先选提供方，再选模型。
+3. 确认测试命令和最多执行轮数后发送。工作流会在当前项目运行测试，该项目需已装好测试依赖。也可以用 **Ctrl+K → 打开工作流 → 新建协作** 从运行列表选择项目并发起协作。
+4. 发送后会打开本次运行的画布。点方案节点看依赖，点测试节点看退出码、输出和 Git diff，点复核节点看决策模型给出的理由。可以打开关联会话、停止运行，或回到运行列表。
+
+![新会话输入框中，决策模型选用 6.2 Sol，执行模型选用 6 Luna](docs/user/weave-new-thread.png)
 
 模型请求工具权限时，点当前规划或执行节点里的「打开会话」处理。返回画布后可以继续跟踪同一轮。
 
@@ -50,7 +52,7 @@ powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 | DeepSeek Harness   | 已安装官方 **DeepSeek Harness 桌面版** 时，在 **设置 → 智能体提供方 → 添加提供方** 选 **DeepSeek Harness (DSH)**，可执行文件留在“自动检测”。已添加过的实例点 **刷新提供方状态**。 |
 | Google Antigravity | 在同一页面选择 **Antigravity**。有 `agy.exe` 时可指定其完整路径；只有桌面 IDE 时，可在提供方设置中安装托管运行时，再按提示登录。                                                  |
 
-设置完成后，按 **Ctrl+K → 打开工作流 → 新建协作**。点击 **规划与验收** 或 **编码与测试** 卡片中当前显示的模型名称，在弹层中先选提供方，再选模型。例如，左侧选 Claude 的 Opus，右侧选 DeepSeek Harness 返回的模型。
+例如，在新会话输入框的 **决策模型** 中选择 Claude 的 Opus，在 **执行模型** 中选择 DeepSeek Harness 返回的模型。两个角色也可以使用同一个提供方下的不同模型。
 
 如果桌面版装在自定义目录且没有被找到，右键它的 Windows 快捷方式，打开 **属性** 并复制 **目标** 中的 `DeepSeek Harness.exe` 完整路径。在已有 DSH 实例的 **运行环境 → 可执行文件** 粘贴路径并刷新。Weave 会调用桌面版附带的命令行，DSH 桌面窗口可以保持关闭。账号和模型在 DSH 中配置。[DeepSeek 官方桌面版说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md)
 

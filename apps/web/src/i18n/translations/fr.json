@@ -13067,5 +13067,11 @@
   "1979f422897b69b5": "Use installed DeepSeek Harness (DSH)",
   "e83db670e55a2e8f": "Exécutable DSH",
   "f208dc28b07d3d06": "Weave recherche DeepSeek Harness sur {environment}. Pour une installation personnalisée, collez le chemin complet vers DeepSeek Harness.exe ou la commande dsh.",
-  "556377823db6e9fa": "Weave ne trouve pas DeepSeek Harness. Dans les paramètres d’exécution de ce fournisseur, indiquez le chemin complet vers DeepSeek Harness.exe ou la commande dsh dans le champ de l’exécutable, puis actualisez l’état du fournisseur."
+  "556377823db6e9fa": "Weave ne trouve pas DeepSeek Harness. Dans les paramètres d’exécution de ce fournisseur, indiquez le chemin complet vers DeepSeek Harness.exe ou la commande dsh dans le champ de l’exécutable, puis actualisez l’état du fournisseur.",
+  "71541a38beca6b90": "Collaboration entre deux modèles",
+  "95c7586614ba34be": "Cet arbre de travail n’a pas encore été créé. Choisissez le dossier du projet actuel pour lancer une collaboration.",
+  "cf0d9de53ed45a98": "Utiliser le dossier du projet actuel",
+  "55ef3baabf84c5ea": "Discussion avec un seul modèle",
+  "65634a52dcb1e229": "Ajoutez le dossier de cet arbre de travail en tant que projet pour y lancer une collaboration.",
+  "6d93d8fdbf630fe5": "Paramètres de collaboration"
 }

@@ -13074,5 +13074,11 @@
   "1979f422897b69b5": "Use installed DeepSeek Harness (DSH)",
   "e83db670e55a2e8f": "Körbar fil för DSH",
   "f208dc28b07d3d06": "Weave söker efter DeepSeek Harness i {environment}. Om du valde en annan installationsplats kan du klistra in den fullständiga sökvägen till DeepSeek Harness.exe eller kommandot dsh.",
-  "556377823db6e9fa": "Weave hittade inte DeepSeek Harness. Ange den fullständiga sökvägen till DeepSeek Harness.exe eller kommandot dsh i fältet för körbar fil i leverantörens körmiljö och uppdatera sedan leverantörens status."
+  "556377823db6e9fa": "Weave hittade inte DeepSeek Harness. Ange den fullständiga sökvägen till DeepSeek Harness.exe eller kommandot dsh i fältet för körbar fil i leverantörens körmiljö och uppdatera sedan leverantörens status.",
+  "71541a38beca6b90": "Samarbete mellan två modeller",
+  "95c7586614ba34be": "Arbetskatalogen har inte skapats än. Välj den aktuella projektmappen för att starta ett samarbete.",
+  "cf0d9de53ed45a98": "Använd aktuell projektmapp",
+  "55ef3baabf84c5ea": "Chatt med en modell",
+  "65634a52dcb1e229": "Lägg till arbetskatalogen som ett projekt för att starta ett samarbete här.",
+  "6d93d8fdbf630fe5": "Inställningar för samarbete"
 }

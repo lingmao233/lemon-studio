@@ -13071,7 +13071,7 @@
   "8f660e6463ebada2": "任务目标",
   "46b1df5bffa596d9": "描述要实现的改动和验收标准",
   "6619a4cd3e663d45": "规划与验收",
-  "2b6a01b4ac335cf1": "规划模型",
+  "2b6a01b4ac335cf1": "决策模型",
   "cbfab84097a2d2dc": "编码与测试",
   "5cdade7fe62d28ca": "执行模型",
   "b77e2d6f77df3f76": "验收测试命令",
@@ -13081,5 +13081,11 @@
   "1979f422897b69b5": "使用已安装的 DeepSeek Harness（DSH）",
   "e83db670e55a2e8f": "DSH 可执行文件",
   "f208dc28b07d3d06": "Weave 会在 {environment} 上查找 DeepSeek Harness。如果装在自定义目录，可以粘贴 DeepSeek Harness.exe 或 dsh 命令的完整路径。",
-  "556377823db6e9fa": "Weave 未找到 DeepSeek Harness。请打开此提供方的“运行环境”，在“可执行文件”中粘贴 DeepSeek Harness.exe 或 dsh 命令的完整路径，然后点“刷新提供方状态”。"
+  "556377823db6e9fa": "Weave 未找到 DeepSeek Harness。请打开此提供方的“运行环境”，在“可执行文件”中粘贴 DeepSeek Harness.exe 或 dsh 命令的完整路径，然后点“刷新提供方状态”。",
+  "71541a38beca6b90": "双模型协作",
+  "95c7586614ba34be": "此工作树尚未创建。选择当前项目目录后即可开始协作。",
+  "cf0d9de53ed45a98": "使用当前项目目录",
+  "55ef3baabf84c5ea": "单模型聊天",
+  "65634a52dcb1e229": "要在这个工作树运行协作，请先将其目录添加为项目。",
+  "6d93d8fdbf630fe5": "协作设置"
 }
