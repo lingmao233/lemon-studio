@@ -102,12 +102,31 @@ Section "Uninstall"
     SetRegView 64
     SetShellVarContext current
     ${If} ${FileExists} "$INSTDIR\WeaveStudio.exe"
+        ClearErrors
         ExecWait '"$INSTDIR\WeaveStudio.exe" --quit' $0
-        ${If} $0 != 0
+        ${If} ${Errors}
+        ${OrIf} $0 != 0
             MessageBox MB_ICONSTOP "请先从通知区域退出 Weave Studio，再卸载。" /SD IDOK
             SetErrorLevel 1
             Abort
         ${EndIf}
+        ; The tray releases its mutex just before the CLR unmaps its executable.
+        ; Finish deleting the exact image before removing application files or registration.
+        StrCpy $1 0
+        ${Do}
+            Delete "$INSTDIR\WeaveStudio.exe"
+            ${IfNot} ${FileExists} "$INSTDIR\WeaveStudio.exe"
+                ClearErrors
+                ${ExitDo}
+            ${EndIf}
+            IntOp $1 $1 + 1
+            ${If} $1 >= 50
+                MessageBox MB_ICONSTOP "Weave Studio 程序文件仍被占用。请稍后重新运行卸载程序。" /SD IDOK
+                SetErrorLevel 1
+                Abort
+            ${EndIf}
+            Sleep 100
+        ${Loop}
     ${EndIf}
     Delete "$DESKTOP\Weave Studio.lnk"
     Delete "$SMPROGRAMS\Weave Studio\Weave Studio.lnk"

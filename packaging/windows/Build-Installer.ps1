@@ -99,8 +99,10 @@ try {
     Require-Exit 'Extracting Unicode NSIS'
     $list = Join-Path $work 'uninstall-files.nsh'
     $prefix = $payload.Length + 1
+    # NSIS waits for and deletes the tray executable before it removes the remaining files.
+    $trayExecutable = Join-Path $payload 'WeaveStudio.exe'
     $lines = @(
-        Get-ChildItem -LiteralPath $payload -File -Recurse -Force | ForEach-Object {
+        Get-ChildItem -LiteralPath $payload -File -Recurse -Force | Where-Object FullName -ne $trayExecutable | ForEach-Object {
             'Delete "$INSTDIR\' + $_.FullName.Substring($prefix).Replace('$','$$') + '"'
         }
         Get-ChildItem -LiteralPath $payload -Directory -Recurse -Force | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object {
