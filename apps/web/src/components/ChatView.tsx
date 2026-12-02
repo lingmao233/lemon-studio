@@ -73,6 +73,12 @@ import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
+import {
+  applyWeaveShellTheme,
+  roleCardArt,
+  roleCardMeta,
+  roleCardPortrait,
+} from "./workflows/WeaveProviderCards";
 import * as Schema from "effect/Schema";
 import {
   AuthOrchestrationOperateScope,
@@ -2425,6 +2431,20 @@ export default function ChatView(props: ChatViewProps) {
   const showChatCollaboration =
     canChooseCollaboration &&
     (explicitMode?.collaboration ?? serverConfig.settings.workflowsEnabled);
+  const singleModelArt = selectedProviderEntry
+    ? roleCardArt(
+        selectedProviderEntry,
+        settings.providerInstances[selectedProviderEntry.instanceId]?.config,
+      )
+    : "claude";
+  const singleModelMeta = roleCardMeta(singleModelArt);
+  const syncSingleChatShell =
+    !backgroundThread && !embedded && !showChatCollaboration && selectedProviderEntry !== undefined;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the active single-model Agent's tarot palette to the outer shell when not in collaboration mode
+  useLayoutEffect(() => {
+    if (!syncSingleChatShell) return;
+    applyWeaveShellTheme(singleModelArt);
+  }, [singleModelArt, syncSingleChatShell]);
   const activeThreadBranch =
     canOverrideServerThreadEnvMode && pendingServerThreadBranchEntryForThread !== null
       ? pendingServerThreadBranchEntryForThread.branch
@@ -3692,6 +3712,34 @@ export default function ChatView(props: ChatViewProps) {
               {...conversationArea}
               className="relative flex min-h-0 flex-1 flex-col bg-background"
             >
+              {!showChatCollaboration && isDraftHeroState ? (
+                <div
+                  className="weave-single-hero-stage weave-collab-theme pointer-events-none absolute inset-0 z-0"
+                  data-planner-art={singleModelArt}
+                  style={
+                    {
+                      "--weave-planner-aura": singleModelMeta.aura,
+                      "--weave-planner-aura-2": singleModelMeta.secondaryAura,
+                      "--weave-worker-aura": singleModelMeta.secondaryAura,
+                    } as CSSProperties
+                  }
+                  aria-hidden="true"
+                >
+                  <div className="weave-collab-backdrop">
+                    <span className="weave-collab-moon" />
+                    <span className="weave-collab-rings" />
+                    <img
+                      key={singleModelArt}
+                      src={roleCardPortrait(singleModelArt)}
+                      alt=""
+                      draggable={false}
+                      className="weave-collab-silhouette"
+                    />
+                    <span className="weave-collab-vignette" />
+                  </div>
+                  <div className="weave-collab-stage-orbs" />
+                </div>
+              ) : null}
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
                   pendingApprovals={pendingApprovals}
@@ -3878,6 +3926,28 @@ export default function ChatView(props: ChatViewProps) {
                             : undefined
                         }
                       >
+                        {!showChatCollaboration && selectedProviderEntry ? (
+                          <div className="mb-3 flex justify-center">
+                            <div
+                              className="weave-collab-crest-pill"
+                              style={
+                                {
+                                  "--weave-planner-aura": singleModelMeta.aura,
+                                  "--weave-planner-aura-2": singleModelMeta.secondaryAura,
+                                } as CSSProperties
+                              }
+                              aria-hidden="true"
+                            >
+                              <span className="weave-collab-crest-star">✦</span>
+                              <span className="weave-collab-crest-epithet">
+                                {singleModelMeta.epithet}
+                              </span>
+                              <span className="weave-collab-crest-name">
+                                {selectedProviderEntry.displayName}
+                              </span>
+                            </div>
+                          </div>
+                        ) : null}
                         <DraftHeroHeadline
                           draftId={draftId}
                           activeProjectRef={activeProjectRef}

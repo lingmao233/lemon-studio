@@ -196,7 +196,12 @@ const EFFORT_TIER_HINTS: Readonly<Record<1 | 2 | 3 | 4 | 5, string>> = {
   5: msg("全功率超频"),
 };
 
-function resolveEffortTier(id: string, label: string, index: number, total: number): 1 | 2 | 3 | 4 | 5 {
+function resolveEffortTier(
+  id: string,
+  label: string,
+  index: number,
+  total: number,
+): 1 | 2 | 3 | 4 | 5 {
   const key = `${id} ${label}`.toLowerCase();
   if (/(?:max|xhigh|extra[\s_-]*high|ultrathink|极限|超高|最高)/u.test(key)) return 5;
   if (/(?:^|\b)(?:high|高)(?:\b|$)/u.test(key)) return 4;
@@ -770,7 +775,10 @@ export function ComposerPickerFooter(props: {
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
+    <div
+      data-weave-picker-footer=""
+      className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2"
+    >
       {props.traits ? <SpeedControl traits={props.traits} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
       <PermissionsMenu

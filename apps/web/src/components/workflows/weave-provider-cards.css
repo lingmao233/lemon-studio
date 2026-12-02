@@ -274,10 +274,12 @@
 
 /* --------------------------------------------------------------------------
    0. Full App Shell Planner Theme (Sidebar, Top Header Bar, Popovers, Chrome)
-      Specificity (0,3,1)+ beats :root and html[data-theme-id] cleanly.
+      Base rule stays at specificity (0,2,1)/(0,3,1) via :where(...) so every
+      per-planner palette below at (0,3,1)/(0,4,1) cleanly overrides it while
+      both still beat :root, html[data-theme-id], and [data-app-sidebar].
    -------------------------------------------------------------------------- */
-html:root[data-weave-planner-theme]:not([data-weave-planner-theme=""]),
-html:root[data-weave-planner-theme]:not([data-weave-planner-theme=""]) [data-app-sidebar] {
+html:root[data-weave-planner-theme]:where(:not([data-weave-planner-theme=""])),
+html:root[data-weave-planner-theme]:where(:not([data-weave-planner-theme=""])) [data-app-sidebar] {
   color-scheme: dark;
   --weave-shell-aura: #e86f4c;
   --weave-shell-aura-2: #f4c97a;
@@ -286,10 +288,14 @@ html:root[data-weave-planner-theme]:not([data-weave-planner-theme=""]) [data-app
   --app-chrome-background: #0c0811;
   --toolbar-background: #0c0811;
   --toolbar-foreground: #f6efe2;
-  --toolbar-border: rgba(230, 207, 160, 0.16);
+  --toolbar-border: color-mix(in srgb, var(--weave-shell-aura) 22%, rgba(230, 207, 160, 0.14));
   --toolbar-control: rgba(255, 244, 222, 0.07);
   --toolbar-control-foreground: #f6efe2;
-  --toolbar-control-hover: rgba(235, 211, 159, 0.14);
+  --toolbar-control-hover: color-mix(
+    in srgb,
+    var(--weave-shell-aura) 18%,
+    rgba(255, 255, 255, 0.06)
+  );
   --surface-raised: #140f1d;
   --foreground: #f8f2e6;
   --card: #120d1a;
@@ -310,11 +316,11 @@ html:root[data-weave-planner-theme]:not([data-weave-planner-theme=""]) [data-app
   --message-action: #ebd39f;
   --message-action-foreground: #160e06;
   --message-action-hover: #f5e2ba;
-  --accent: rgba(235, 211, 159, 0.14);
+  --accent: color-mix(in srgb, var(--weave-shell-aura) 16%, rgba(255, 255, 255, 0.04));
   --accent-foreground: #fff8eb;
-  --border: rgba(230, 207, 160, 0.16);
-  --input: rgba(230, 207, 160, 0.24);
-  --ring: rgba(235, 211, 159, 0.5);
+  --border: color-mix(in srgb, var(--weave-shell-aura) 20%, rgba(230, 207, 160, 0.14));
+  --input: color-mix(in srgb, var(--weave-shell-aura) 28%, rgba(230, 207, 160, 0.18));
+  --ring: color-mix(in srgb, var(--weave-shell-aura) 52%, transparent);
   --info-foreground: #f5b988;
   --guest-foreground: #9ad2ff;
   --warning-foreground: #f6c87a;
@@ -329,10 +335,14 @@ html:root[data-weave-planner-theme]:not([data-weave-planner-theme=""]) [data-app
   --sidebar-row-hover: rgba(235, 211, 159, 0.09);
   --sidebar-row-active: rgba(235, 211, 159, 0.16);
   --sidebar-row-selected: rgba(235, 211, 159, 0.13);
-  --sidebar-border: rgba(230, 207, 160, 0.15);
+  --sidebar-border: color-mix(in srgb, var(--weave-shell-aura) 22%, rgba(230, 207, 160, 0.13));
   --sidebar-stage-fade: var(--sidebar);
-  --app-scrollbar-thumb: rgba(230, 207, 160, 0.28);
-  --app-scrollbar-thumb-hover: rgba(230, 207, 160, 0.46);
+  --app-scrollbar-thumb: color-mix(in srgb, var(--weave-shell-aura) 34%, rgba(230, 207, 160, 0.22));
+  --app-scrollbar-thumb-hover: color-mix(
+    in srgb,
+    var(--weave-shell-aura) 54%,
+    rgba(230, 207, 160, 0.34)
+  );
   --code-background: #14101f;
   --code-foreground: #f4ecde;
   --terminal-background: #0a070f;
@@ -350,128 +360,157 @@ html:root[data-weave-planner-theme]:not([data-weave-planner-theme=""]) [data-app
   --contrast-accent-foreground: #fff8eb;
   --contrast-secondary-foreground: #f4ecdd;
   --contrast-message-foreground: #f8f2e6;
-  --contrast-border: rgba(230, 207, 160, 0.18);
-  --contrast-input: rgba(230, 207, 160, 0.26);
+  --contrast-border: color-mix(in srgb, var(--weave-shell-aura) 22%, rgba(230, 207, 160, 0.15));
+  --contrast-input: color-mix(in srgb, var(--weave-shell-aura) 28%, rgba(230, 207, 160, 0.2));
   --contrast-toolbar-foreground: #f6efe2;
-  --contrast-toolbar-border: rgba(230, 207, 160, 0.16);
+  --contrast-toolbar-border: color-mix(
+    in srgb,
+    var(--weave-shell-aura) 22%,
+    rgba(230, 207, 160, 0.14)
+  );
   --contrast-toolbar-control-foreground: #f6efe2;
   --contrast-sidebar-foreground: #f4ecde;
   --contrast-sidebar-muted-foreground: #a89cbb;
-  --contrast-sidebar-border: rgba(230, 207, 160, 0.16);
+  --contrast-sidebar-border: color-mix(
+    in srgb,
+    var(--weave-shell-aura) 24%,
+    rgba(230, 207, 160, 0.14)
+  );
 }
 
 /* Per-Planner Outer Shell Palettes (Sidebar + Top Header Bar + Active Highlights) */
-html:root[data-weave-planner-theme="claude"],
-html:root[data-weave-planner-theme="claude"] [data-app-sidebar] {
+html:root[data-weave-planner-theme="claude"]:not([data-weave-planner-theme=""]),
+html:root[data-weave-planner-theme="claude"]:not([data-weave-planner-theme=""]) [data-app-sidebar] {
   --weave-shell-aura: #e86f4c;
   --weave-shell-aura-2: #f4c97a;
   --background: #0a060b;
   --app-chrome-background: #0e070c;
   --toolbar-background: #0f070c;
-  --sidebar: #13090e;
-  --sidebar-row-hover: rgba(232, 111, 76, 0.11);
-  --sidebar-row-active: rgba(232, 111, 76, 0.2);
-  --sidebar-row-selected: rgba(232, 111, 76, 0.15);
+  --sidebar: #14090f;
+  --sidebar-stage-fade: #14090f;
+  --sidebar-row-hover: rgba(232, 111, 76, 0.12);
+  --sidebar-row-active: rgba(232, 111, 76, 0.22);
+  --sidebar-row-selected: rgba(232, 111, 76, 0.16);
   --sidebar-control-surface: rgba(244, 201, 122, 0.08);
   --primary: #e8b878;
   --primary-foreground: #170c05;
   --info-foreground: #f7a685;
 }
 
-html:root[data-weave-planner-theme="antigravity"],
-html:root[data-weave-planner-theme="antigravity"] [data-app-sidebar] {
+html:root[data-weave-planner-theme="antigravity"]:not([data-weave-planner-theme=""]),
+html:root[data-weave-planner-theme="antigravity"]:not([data-weave-planner-theme=""])
+  [data-app-sidebar] {
   --weave-shell-aura: #9b7aff;
   --weave-shell-aura-2: #f28fd4;
   --background: #080614;
   --app-chrome-background: #0b0719;
   --toolbar-background: #0c081b;
-  --sidebar: #0e0920;
-  --sidebar-row-hover: rgba(155, 122, 255, 0.12);
-  --sidebar-row-active: rgba(155, 122, 255, 0.22);
-  --sidebar-row-selected: rgba(155, 122, 255, 0.16);
-  --sidebar-control-surface: rgba(186, 164, 255, 0.09);
+  --sidebar: #0f0923;
+  --sidebar-stage-fade: #0f0923;
+  --sidebar-row-hover: rgba(155, 122, 255, 0.13);
+  --sidebar-row-active: rgba(155, 122, 255, 0.24);
+  --sidebar-row-selected: rgba(155, 122, 255, 0.17);
+  --sidebar-control-surface: rgba(186, 164, 255, 0.1);
   --primary: #c0a6ff;
   --primary-foreground: #130a26;
   --info-foreground: #c4b0ff;
 }
 
-html:root[data-weave-planner-theme="dsh"],
-html:root[data-weave-planner-theme="dsh"] [data-app-sidebar] {
+html:root[data-weave-planner-theme="dsh"]:not([data-weave-planner-theme=""]),
+html:root[data-weave-planner-theme="dsh"]:not([data-weave-planner-theme=""]) [data-app-sidebar] {
   --weave-shell-aura: #4db8ff;
   --weave-shell-aura-2: #9ad8ff;
   --background: #050a16;
   --app-chrome-background: #060d1c;
   --toolbar-background: #070e1f;
-  --sidebar: #071224;
-  --sidebar-row-hover: rgba(77, 184, 255, 0.12);
-  --sidebar-row-active: rgba(77, 184, 255, 0.21);
-  --sidebar-row-selected: rgba(77, 184, 255, 0.15);
-  --sidebar-control-surface: rgba(130, 206, 255, 0.09);
+  --sidebar: #071327;
+  --sidebar-stage-fade: #071327;
+  --sidebar-row-hover: rgba(77, 184, 255, 0.13);
+  --sidebar-row-active: rgba(77, 184, 255, 0.23);
+  --sidebar-row-selected: rgba(77, 184, 255, 0.16);
+  --sidebar-control-surface: rgba(130, 206, 255, 0.1);
   --primary: #7ecbff;
   --primary-foreground: #041324;
   --info-foreground: #8ad4ff;
 }
 
-html:root[data-weave-planner-theme="codex"],
-html:root[data-weave-planner-theme="codex"] [data-app-sidebar] {
+html:root[data-weave-planner-theme="codex"]:not([data-weave-planner-theme=""]),
+html:root[data-weave-planner-theme="codex"]:not([data-weave-planner-theme=""]) [data-app-sidebar] {
   --weave-shell-aura: #5ee2c4;
-  --weave-shell-aura-2: #c2b0ff;
+  --weave-shell-aura-2: #8ef5dc;
   --background: #060b12;
   --app-chrome-background: #071016;
   --toolbar-background: #081218;
-  --sidebar: #08151b;
-  --sidebar-row-hover: rgba(94, 226, 196, 0.11);
-  --sidebar-row-active: rgba(94, 226, 196, 0.2);
-  --sidebar-row-selected: rgba(94, 226, 196, 0.14);
-  --sidebar-control-surface: rgba(126, 232, 207, 0.08);
+  --sidebar: #07171c;
+  --sidebar-stage-fade: #07171c;
+  --sidebar-row-hover: rgba(94, 226, 196, 0.12);
+  --sidebar-row-active: rgba(94, 226, 196, 0.22);
+  --sidebar-row-selected: rgba(94, 226, 196, 0.15);
+  --sidebar-control-surface: rgba(126, 232, 207, 0.09);
   --primary: #7ee8cf;
   --primary-foreground: #041914;
   --info-foreground: #8ff0d8;
 }
 
-html:root[data-weave-planner-theme="custom"],
-html:root[data-weave-planner-theme="custom"] [data-app-sidebar] {
+html:root[data-weave-planner-theme="custom"]:not([data-weave-planner-theme=""]),
+html:root[data-weave-planner-theme="custom"]:not([data-weave-planner-theme=""]) [data-app-sidebar] {
   --weave-shell-aura: #c48ef5;
   --weave-shell-aura-2: #e8c78a;
   --background: #090612;
   --app-chrome-background: #0c0818;
   --toolbar-background: #0d081a;
-  --sidebar: #110b1f;
-  --sidebar-row-hover: rgba(196, 142, 245, 0.12);
-  --sidebar-row-active: rgba(196, 142, 245, 0.21);
-  --sidebar-row-selected: rgba(196, 142, 245, 0.15);
-  --sidebar-control-surface: rgba(212, 174, 255, 0.09);
+  --sidebar: #120b22;
+  --sidebar-stage-fade: #120b22;
+  --sidebar-row-hover: rgba(196, 142, 245, 0.13);
+  --sidebar-row-active: rgba(196, 142, 245, 0.23);
+  --sidebar-row-selected: rgba(196, 142, 245, 0.16);
+  --sidebar-control-surface: rgba(212, 174, 255, 0.1);
   --primary: #d9b4ff;
   --primary-foreground: #170a26;
   --info-foreground: #dab8ff;
 }
 
-/* Subtle Planner nebula glow on the Left Sidebar and seamless Top Header Bar */
-html[data-weave-planner-theme] [data-slot="sidebar-inner"] {
+/* Planner nebula glow on the Left Sidebar and seamless Top Header Bar */
+html[data-weave-planner-theme]:not([data-weave-planner-theme=""]) [data-slot="sidebar-inner"] {
+  background-color: var(--sidebar);
   background-image:
     radial-gradient(
-      ellipse 125% 32% at 22% 0%,
-      color-mix(in srgb, var(--weave-shell-aura, #e86f4c) 19%, transparent),
-      transparent 72%
+      ellipse 135% 36% at 24% 0%,
+      color-mix(in srgb, var(--weave-shell-aura, #e86f4c) 26%, transparent),
+      transparent 74%
     ),
     radial-gradient(
-      ellipse 95% 24% at 85% 100%,
-      color-mix(in srgb, var(--weave-shell-aura-2, #f4c97a) 11%, transparent),
-      transparent 70%
+      ellipse 105% 28% at 82% 100%,
+      color-mix(in srgb, var(--weave-shell-aura-2, #f4c97a) 16%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--weave-shell-aura, #e86f4c) 8%, transparent) 0%,
+      transparent 48%,
+      color-mix(in srgb, var(--weave-shell-aura-2, #f4c97a) 6%, transparent) 100%
     );
-  border-inline-end: 1px solid rgba(230, 207, 160, 0.15);
-  transition: background-color 0.55s ease;
+  border-inline-end: 1px solid
+    color-mix(in srgb, var(--weave-shell-aura, #e86f4c) 24%, rgba(230, 207, 160, 0.12));
+  transition:
+    background-color 0.55s ease,
+    border-color 0.55s ease;
 }
 
-html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
+html[data-weave-planner-theme]:not([data-weave-planner-theme=""])
+  main[data-slot="sidebar-inset"]
+  > header {
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--weave-shell-aura, #e86f4c) 12%, var(--toolbar-background)),
+    color-mix(in srgb, var(--weave-shell-aura, #e86f4c) 16%, var(--toolbar-background)),
     var(--toolbar-background) 52%,
-    color-mix(in srgb, var(--weave-shell-aura-2, #f4c97a) 8%, var(--toolbar-background))
+    color-mix(in srgb, var(--weave-shell-aura-2, #f4c97a) 10%, var(--toolbar-background))
   );
-  border-bottom: 1px solid rgba(230, 207, 160, 0.13);
-  transition: background 0.55s ease;
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--weave-shell-aura, #e86f4c) 22%, rgba(230, 207, 160, 0.12));
+  transition:
+    background 0.55s ease,
+    border-color 0.55s ease;
 }
 
 /* --------------------------------------------------------------------------
@@ -513,12 +552,15 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   color: #f8f2e6;
 }
 
-.weave-collab-stage [data-draft-project-trigger] {
+.weave-collab-stage [data-draft-project-trigger],
+html[data-weave-planner-theme]:not([data-weave-planner-theme=""]) [data-draft-project-trigger] {
   color: #fff6e6;
-  text-decoration-color: color-mix(in srgb, var(--weave-planner-aura-2, #f4c97a) 68%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--weave-shell-aura-2, #f4c97a) 68%, transparent);
 }
 
-.weave-collab-stage [data-draft-project-trigger]:hover {
+.weave-collab-stage [data-draft-project-trigger]:hover,
+html[data-weave-planner-theme]:not([data-weave-planner-theme=""])
+  [data-draft-project-trigger]:hover {
   color: #ffe8bc;
 }
 
@@ -610,13 +652,12 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   transform: translateY(-50%);
   border-radius: 50%;
   opacity: 0.42;
-  background:
-    radial-gradient(
-      circle at 46% 48%,
-      color-mix(in srgb, var(--weave-planner-aura-2) 68%, #fff6ea) 0%,
-      color-mix(in srgb, var(--weave-planner-aura) 46%, transparent) 44%,
-      transparent 72%
-    );
+  background: radial-gradient(
+    circle at 46% 48%,
+    color-mix(in srgb, var(--weave-planner-aura-2) 68%, #fff6ea) 0%,
+    color-mix(in srgb, var(--weave-planner-aura) 46%, transparent) 44%,
+    transparent 72%
+  );
   box-shadow:
     inset -24px -12px 54px rgba(6, 4, 12, 0.72),
     0 0 84px -12px color-mix(in srgb, var(--weave-planner-aura) 52%, transparent);
@@ -647,7 +688,11 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
       rgba(230, 207, 160, 0.44) 79.4%,
       transparent 80%
     ),
-    repeating-conic-gradient(from 0deg, rgba(236, 214, 166, 0.36) 0deg 0.6deg, transparent 0.6deg 12deg);
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(236, 214, 166, 0.36) 0deg 0.6deg,
+      transparent 0.6deg 12deg
+    );
   mask-image: radial-gradient(circle closest-side, transparent 74%, #000 76%, #000 100%);
   animation: weave-orbit-spin 64s linear infinite;
 }
@@ -661,8 +706,20 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   width: auto;
   object-fit: contain;
   opacity: 0.2;
-  -webkit-mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.85) 26%, #000 74%, transparent 100%);
-  mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.85) 26%, #000 74%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to top,
+    transparent 0%,
+    rgba(0, 0, 0, 0.85) 26%,
+    #000 74%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to top,
+    transparent 0%,
+    rgba(0, 0, 0, 0.85) 26%,
+    #000 74%,
+    transparent 100%
+  );
   filter: drop-shadow(0 0 32px color-mix(in srgb, var(--weave-planner-aura) 55%, transparent));
   animation: weave-collab-silhouette-emerge 1.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -672,7 +729,13 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   inset: 0;
   background:
     radial-gradient(ellipse 72% 62% at 50% 48%, transparent 38%, rgba(5, 4, 10, 0.72) 100%),
-    linear-gradient(180deg, rgba(8, 6, 14, 0.42) 0%, transparent 24%, transparent 78%, rgba(6, 5, 11, 0.68) 100%);
+    linear-gradient(
+      180deg,
+      rgba(8, 6, 14, 0.42) 0%,
+      transparent 24%,
+      transparent 78%,
+      rgba(6, 5, 11, 0.68) 100%
+    );
 }
 
 @utility weave-collab-stage-orbs {
@@ -685,7 +748,11 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   background-image:
     radial-gradient(circle at 12% 24%, rgba(255, 240, 206, 0.65) 0 1.1px, transparent 2px),
     radial-gradient(circle at 84% 18%, rgba(255, 232, 188, 0.58) 0 1.2px, transparent 2.1px),
-    radial-gradient(circle at 68% 76%, color-mix(in srgb, var(--weave-planner-aura) 75%, #fff) 0 1.1px, transparent 2px),
+    radial-gradient(
+      circle at 68% 76%,
+      color-mix(in srgb, var(--weave-planner-aura) 75%, #fff) 0 1.1px,
+      transparent 2px
+    ),
     radial-gradient(circle at 26% 80%, rgba(246, 224, 178, 0.52) 0 1px, transparent 1.9px),
     radial-gradient(circle at 46% 14%, rgba(255, 248, 232, 0.48) 0 0.9px, transparent 1.8px);
 }
@@ -746,7 +813,8 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
 /* Ensure DraftHeroHeadline and footer controls glow cleanly on obsidian sanctuary */
 .weave-collab-stage h1 {
   color: #fbf5e9;
-  text-shadow: 0 2px 24px color-mix(in srgb, var(--weave-planner-aura, #e86f4c) 32%, rgba(0, 0, 0, 0.75));
+  text-shadow: 0 2px 24px
+    color-mix(in srgb, var(--weave-planner-aura, #e86f4c) 32%, rgba(0, 0, 0, 0.75));
 }
 
 @utility weave-collab-composer {
@@ -1221,8 +1289,18 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
     radial-gradient(circle at 74% 11%, #f7da9f 0 1.2px, transparent 2px),
     radial-gradient(circle at 89% 31%, #d6ecff 0 1.3px, transparent 2.1px),
     radial-gradient(circle at 61% 86%, #eab7ff 0 1px, transparent 1.8px),
-    radial-gradient(ellipse 72% 18% at 50% 84%, transparent 91%, rgba(240, 212, 152, 0.24) 92.5%, transparent 94%),
-    radial-gradient(ellipse 88% 24% at 50% 86%, transparent 91%, rgba(164, 152, 232, 0.2) 92.5%, transparent 94%);
+    radial-gradient(
+      ellipse 72% 18% at 50% 84%,
+      transparent 91%,
+      rgba(240, 212, 152, 0.24) 92.5%,
+      transparent 94%
+    ),
+    radial-gradient(
+      ellipse 88% 24% at 50% 86%,
+      transparent 91%,
+      rgba(164, 152, 232, 0.2) 92.5%,
+      transparent 94%
+    );
 }
 
 @utility weave-stage-rings {
@@ -1248,7 +1326,11 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
       rgba(246, 216, 150, 0.42) 78.6%,
       transparent 79.4%
     ),
-    repeating-conic-gradient(from 0deg, rgba(246, 218, 158, 0.4) 0deg 0.8deg, transparent 0.8deg 15deg);
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(246, 218, 158, 0.4) 0deg 0.8deg,
+      transparent 0.8deg 15deg
+    );
   mask-image: radial-gradient(circle closest-side, transparent 74%, #000 76%, #000 100%);
   animation: weave-orbit-spin 36s linear infinite;
 }
@@ -1383,7 +1465,11 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
 
 .weave-stage-dot[data-active="true"] {
   width: 1.65rem;
-  background: linear-gradient(90deg, var(--weave-stage-aura, #9a82ff), var(--weave-stage-aura-2, #f5c879));
+  background: linear-gradient(
+    90deg,
+    var(--weave-stage-aura, #9a82ff),
+    var(--weave-stage-aura-2, #f5c879)
+  );
   box-shadow: 0 0 12px color-mix(in srgb, var(--weave-stage-aura, #9a82ff) 78%, transparent);
 }
 
@@ -1555,7 +1641,9 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
 @utility weave-moon-crescent {
   fill: color-mix(in srgb, var(--weave-moon-core, #ffe9d8) 92%, #ffffff);
   opacity: 0.92;
-  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 70%, transparent));
+  filter: drop-shadow(
+    0 0 12px color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 70%, transparent)
+  );
 }
 
 @utility weave-moon-core {
@@ -1612,7 +1700,9 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   object-position: center 22%;
   pointer-events: none;
   transform: translate3d(var(--portrait-x, 0px), var(--portrait-y, 0px), 0);
-  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 42%, transparent))
+  filter: drop-shadow(
+      0 0 14px color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 42%, transparent)
+    )
     drop-shadow(0 10px 18px rgba(3, 3, 12, 0.85));
 }
 
@@ -1642,7 +1732,9 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   stroke: color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 68%, #fff1dc);
   stroke-width: 1.8;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 85%, #ffffff));
+  filter: drop-shadow(
+    0 0 5px color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 85%, #ffffff)
+  );
   stroke-dasharray: 1;
   animation: weave-ribbon-draw 1.85s cubic-bezier(0.22, 1, 0.36, 1)
     calc(var(--reveal-delay, 0ms) + 380ms) both;
@@ -1673,7 +1765,11 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   z-index: 3;
   background-image:
     radial-gradient(circle, rgba(255, 240, 206, 0.92) 0 1.2px, transparent 2.2px),
-    radial-gradient(circle, color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 90%, #fff) 0 1.4px, transparent 2.5px),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 90%, #fff) 0 1.4px,
+      transparent 2.5px
+    ),
     radial-gradient(circle, rgba(255, 224, 162, 0.85) 0 1px, transparent 2px),
     radial-gradient(circle, rgba(255, 248, 232, 0.82) 0 1.1px, transparent 2.1px);
   background-size:
@@ -1809,7 +1905,9 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   fill: color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 78%, #fff0d8);
   stroke: #fff3d6;
   stroke-width: 0.75;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 85%, #ffffff));
+  filter: drop-shadow(
+    0 0 6px color-mix(in srgb, var(--weave-accent, var(--weave-sky)) 85%, #ffffff)
+  );
 }
 
 @utility weave-tarot-star-core {
@@ -2221,6 +2319,50 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   background: rgba(255, 255, 255, 0.08);
 }
 
+/* Single-model chat composer footer inside the full-stage gacha modal */
+.weave-stage-modal [data-weave-picker-footer] {
+  --foreground: #f4f1ff;
+  --muted-foreground: #b2aad1;
+  --border: rgba(230, 207, 160, 0.18);
+  --input: rgba(255, 245, 224, 0.12);
+  --accent: rgba(235, 211, 159, 0.16);
+  color-scheme: dark;
+  background: linear-gradient(180deg, rgba(16, 15, 34, 0.94), rgba(11, 10, 24, 0.98));
+  border-top: 1px solid rgba(230, 207, 160, 0.18);
+  color: #f4f1ff;
+}
+
+/* Compact holographic Agent mini-card inside the single-model chat composer trigger */
+@utility weave-composer-mini-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.05rem;
+  height: 1.32rem;
+  border-radius: 0.25rem;
+  overflow: hidden;
+  border: 1px solid
+    color-mix(in srgb, var(--weave-slot-aura, #ebd39f) 68%, rgba(255, 244, 214, 0.5));
+  background: #120d1d;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--weave-slot-aura, #ebd39f) 38%, transparent);
+}
+
+@utility weave-composer-mini-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 16%;
+  display: block;
+}
+
+/* Single-model new-chat hero stage seamlessly matches the collaboration tarot sanctuary */
+.weave-single-hero-stage {
+  position: absolute;
+  inset: 0;
+}
+
 /* --------------------------------------------------------------------------
    7. Responsive & Reduced Motion
    -------------------------------------------------------------------------- */
@@ -2250,7 +2392,12 @@ html[data-weave-planner-theme] main[data-slot="sidebar-inset"] > header {
   .weave-role-picker[data-card-view="locked"] .weave-card-name {
     text-align: left;
     padding: 0.5rem 0.85rem;
-    background: linear-gradient(90deg, rgba(13, 14, 34, 0.94), rgba(13, 14, 34, 0.56) 58%, transparent 86%);
+    background: linear-gradient(
+      90deg,
+      rgba(13, 14, 34, 0.94),
+      rgba(13, 14, 34, 0.56) 58%,
+      transparent 86%
+    );
   }
 }
 

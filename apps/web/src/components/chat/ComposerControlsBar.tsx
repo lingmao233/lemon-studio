@@ -22,8 +22,10 @@ import {
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { cn } from "~/lib/utils";
 import { resolveComposerTraitsInput } from "./composerProviderState";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { roleCardArt } from "../workflows/WeaveProviderCards";
 import {
   ComposerEffortColumn,
   ComposerPickerFooter,
@@ -148,6 +150,7 @@ export function ComposerControlsBar(props: {
   const controlSize = composerControlsCollapsed ? "xs" : "sm";
   const gt = useGT();
   const m = useMessages();
+  const environmentSettings = useEnvironmentSettings(environmentId);
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
   const traitsInput = resolveComposerTraitsInput({
@@ -224,6 +227,12 @@ export function ComposerControlsBar(props: {
       triggerShortcuts={
         pickerOwnsModeShortcut ? "composer.effort composer.mode" : "composer.effort"
       }
+      providerCards={{
+        title: gt("Model"),
+        startPinned: lockedProvider !== null,
+        artwork: (item) =>
+          roleCardArt(item, environmentSettings.providerInstances[item.instanceId]?.config),
+      }}
       effortColumn={<ComposerEffortColumn traits={traitsInput} />}
       footer={
         <ComposerPickerFooter

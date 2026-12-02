@@ -62,10 +62,12 @@ export function resolveWeaveRoleModel(
 }
 
 const levelLabels: Readonly<Record<string, string>> = {
+  Off: msg("Off", { $context: "reasoning level" }),
   Minimal: msg("Minimal", { $context: "reasoning level" }),
   Low: msg("Low", { $context: "reasoning level" }),
   Medium: msg("Medium", { $context: "reasoning level" }),
   High: msg("High", { $context: "reasoning level" }),
+  Extra: msg("Extra High", { $context: "reasoning level" }),
   "Extra High": msg("Extra High", { $context: "reasoning level" }),
   Max: msg("Max", { $context: "reasoning level" }),
 };

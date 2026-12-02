@@ -109,57 +109,70 @@ function slugs(cards) {
 }
 
 NodeTest.describe("gacha model rarity classification", () => {
-  NodeTest.it("ranks Claude models strictly by capability strength: Fable > Opus > Sonnet > Haiku", () => {
-    const fable = classifyGachaModel(
-      model({
-        slug: "claude-fable-1",
-        name: "Claude Fable",
-        driverKind: "claudeAgent",
-        badge: "new",
-      }),
-    );
-    const opus = classifyGachaModel(
-      model({
-        slug: "claude-opus-5-5",
-        name: "Claude Opus 5.5",
-        driverKind: "claudeAgent",
-        isDefault: true,
-      }),
-    );
-    const sonnet = classifyGachaModel(
-      model({
-        slug: "claude-sonnet-4-6-thinking",
-        name: "Claude Sonnet 4.6 (Thinking)",
-        driverKind: "claudeAgent",
-        badge: "new",
-      }),
-    );
-    const haiku = classifyGachaModel(
-      model({
-        slug: "claude-haiku-4-5",
-        name: "Claude Haiku 4.5",
-        driverKind: "claudeAgent",
-        isDefault: true,
-      }),
-    );
+  NodeTest.it(
+    "ranks Claude models strictly by capability strength: Fable > Opus > Sonnet > Haiku",
+    () => {
+      const fable = classifyGachaModel(
+        model({
+          slug: "claude-fable-1",
+          name: "Claude Fable",
+          driverKind: "claudeAgent",
+          badge: "new",
+        }),
+      );
+      const opus = classifyGachaModel(
+        model({
+          slug: "claude-opus-5-5",
+          name: "Claude Opus 5.5",
+          driverKind: "claudeAgent",
+          isDefault: true,
+        }),
+      );
+      const sonnet = classifyGachaModel(
+        model({
+          slug: "claude-sonnet-4-6-thinking",
+          name: "Claude Sonnet 4.6 (Thinking)",
+          driverKind: "claudeAgent",
+          badge: "new",
+        }),
+      );
+      const haiku = classifyGachaModel(
+        model({
+          slug: "claude-haiku-4-5",
+          name: "Claude Haiku 4.5",
+          driverKind: "claudeAgent",
+          isDefault: true,
+        }),
+      );
 
-    NodeAssert.deepEqual(
-      { rarity: fable.rarity, stars: fable.stars, isUp: fable.isUp },
-      { rarity: "SP", stars: 6, isUp: true },
-    );
-    NodeAssert.deepEqual(
-      { rarity: opus.rarity, stars: opus.stars, archetypeTag: opus.archetypeTag, isUp: opus.isUp },
-      { rarity: "SSR", stars: 5, archetypeTag: "旗舰推理", isUp: true },
-    );
-    NodeAssert.deepEqual(
-      { rarity: sonnet.rarity, stars: sonnet.stars, isUp: sonnet.isUp },
-      { rarity: "SR", stars: 4, isUp: false },
-    );
-    NodeAssert.deepEqual(
-      { rarity: haiku.rarity, stars: haiku.stars, archetypeTag: haiku.archetypeTag, isUp: haiku.isUp },
-      { rarity: "R", stars: 3, archetypeTag: "高速执行", isUp: false },
-    );
-  });
+      NodeAssert.deepEqual(
+        { rarity: fable.rarity, stars: fable.stars, isUp: fable.isUp },
+        { rarity: "SP", stars: 6, isUp: true },
+      );
+      NodeAssert.deepEqual(
+        {
+          rarity: opus.rarity,
+          stars: opus.stars,
+          archetypeTag: opus.archetypeTag,
+          isUp: opus.isUp,
+        },
+        { rarity: "SSR", stars: 5, archetypeTag: "旗舰推理", isUp: true },
+      );
+      NodeAssert.deepEqual(
+        { rarity: sonnet.rarity, stars: sonnet.stars, isUp: sonnet.isUp },
+        { rarity: "SR", stars: 4, isUp: false },
+      );
+      NodeAssert.deepEqual(
+        {
+          rarity: haiku.rarity,
+          stars: haiku.stars,
+          archetypeTag: haiku.archetypeTag,
+          isUp: haiku.isUp,
+        },
+        { rarity: "R", stars: 3, archetypeTag: "高速执行", isUp: false },
+      );
+    },
+  );
 
   NodeTest.it("ranks apex, flagship, specialist, and lightweight models across providers", () => {
     const codexMax = classifyGachaModel(
@@ -172,7 +185,26 @@ NodeTest.describe("gacha model rarity classification", () => {
       model({ slug: "gemini-3-flash", name: "Gemini 3 Flash", driverKind: "antigravity" }),
     );
     const flashLite = classifyGachaModel(
-      model({ slug: "gemini-2-5-flash-lite", name: "Gemini 2.5 Flash Lite", driverKind: "antigravity" }),
+      model({
+        slug: "gemini-2-5-flash-lite",
+        name: "Gemini 2.5 Flash Lite",
+        driverKind: "antigravity",
+      }),
+    );
+    const geminiNextGen = classifyGachaModel(
+      model({
+        slug: "gemini-4-neon",
+        name: "Gemini 4 Neon",
+        driverKind: "antigravity",
+        isDefault: true,
+      }),
+    );
+    const orchestrator = classifyGachaModel(
+      model({
+        slug: "gemini-pro-orchestrator-neon",
+        name: "Orchestrator (Neon)",
+        driverKind: "antigravity",
+      }),
     );
 
     NodeAssert.equal(codexMax.rarity, "SP");
@@ -185,6 +217,11 @@ NodeTest.describe("gacha model rarity classification", () => {
       { rarity: "SR", stars: 4, tag: "高速执行" },
     );
     NodeAssert.equal(flashLite.rarity, "R");
+    NodeAssert.deepEqual(
+      { rarity: geminiNextGen.rarity, stars: geminiNextGen.stars, isUp: geminiNextGen.isUp },
+      { rarity: "SSR", stars: 5, isUp: true },
+    );
+    NodeAssert.equal(orchestrator.rarity, "SR");
   });
 
   NodeTest.it("ranks legacy and custom models as 3-star R without featuring them", () => {

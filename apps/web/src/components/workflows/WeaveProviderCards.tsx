@@ -18,6 +18,7 @@ import {
   useWeaveCardFan,
 } from "./useWeaveCardFan";
 import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "../../providerInstances";
+import { syncBrowserChromeTheme } from "../../hooks/useTheme";
 import { describeUnavailableInstance } from "../chat/ModelPickerSidebar";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -289,6 +290,20 @@ export function roleCardMeta(kind: Art): RoleCardMeta {
   return ROLE_CARD_META[kind];
 }
 
+export function applyWeaveShellTheme(art: Art) {
+  if (typeof document === "undefined") return;
+  const meta = ROLE_CARD_META[art];
+  const root = document.documentElement;
+  root.setAttribute("data-weave-planner-theme", art);
+  root.style.setProperty("--weave-shell-aura", meta.aura);
+  root.style.setProperty("--weave-shell-aura-2", meta.secondaryAura);
+  try {
+    window.localStorage.setItem("weave:planner-theme", art);
+  } catch {}
+  syncBrowserChromeTheme();
+  void Promise.resolve(window.desktopBridge?.setTheme?.("dark")).catch(() => undefined);
+}
+
 export function roleCardArt(entry: ProviderInstanceEntry, config: unknown): Art {
   if (entry.driverKind === "codex") return "codex";
   if (entry.driverKind === "claudeAgent") return "claude";
@@ -368,8 +383,7 @@ export function WeaveProviderCards(props: {
     const unavailable = !isProviderInstancePickerReady(entry);
     const contextDisabled = props.disabledIds?.has(entry.instanceId);
     const disabled =
-      contextDisabled ||
-      (unavailable && !props.selectableUnavailableIds?.has(entry.instanceId));
+      contextDisabled || (unavailable && !props.selectableUnavailableIds?.has(entry.instanceId));
     if (!disabled) acc.push(idx);
     return acc;
   }, []);
@@ -434,11 +448,7 @@ export function WeaveProviderCards(props: {
             </SharedTooltipTrigger>
           )}
           {props.view === "locked" && props.onClose && (
-            <button
-              type="button"
-              className="weave-gacha-confirm-btn"
-              onClick={props.onClose}
-            >
+            <button type="button" className="weave-gacha-confirm-btn" onClick={props.onClose}>
               <CheckIcon aria-hidden="true" />
               <span>{gt("完成配置")}</span>
             </button>

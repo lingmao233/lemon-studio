@@ -177,7 +177,8 @@ const LIGHTWEIGHT_TOKENS: ReadonlySet<string> = new Set([
 
 const APEX_PATTERN =
   /\b(?:pro[\s._-]*max|codex[\s._-]*max|deep[\s._-]*think|o[134][\s._-]*pro|gpt[\s._-]*5(?:[.\s_-]*\d+)?[\s._-]*pro|deepseek[\s._-]*(?:r2|v4))\b/u;
-const FLAGSHIP_PATTERN = /\b(?:gpt[\s._-]*5|gpt[\s._-]*4\.5|deepseek[\s._-]*v3|grok[\s._-]*4)\b/u;
+const FLAGSHIP_PATTERN =
+  /\b(?:gpt[\s._-]*5|gpt[\s._-]*4\.5|deepseek[\s._-]*v3|grok[\s._-]*4|gemini[\s._-]*(?:[3-9]|\d{2,}))\b/u;
 const BALANCED_PATTERN = /\b(?:gpt[\s._-]*4(?:\.1|o)|grok[\s._-]*3)\b/u;
 
 function normalizedModelText(candidate: GachaModelCandidate): string {
@@ -254,7 +255,10 @@ function resolveRarity(
   // Flash models sit in SR unless downgraded by lite/mini above
   if (tokens.has("flash")) return "SR";
 
-  // Flagship tier (SSR): Pro / Max / Reasoner / Thinking / o3 / o4 / GPT-5 / DeepSeek R1 / V3 / Grok 4
+  // Orchestrator wrappers stay specialist SR so they do not outrank primary flagship models
+  if (tokens.has("orchestrator")) return "SR";
+
+  // Flagship tier (SSR): Pro / Max / Reasoner / Thinking / o3 / o4 / GPT-5 / Gemini 3+ / DeepSeek R1 / V3 / Grok 4
   if (hasAnyToken(tokens, FLAGSHIP_TOKENS) || FLAGSHIP_PATTERN.test(text)) return "SSR";
 
   // Balanced & specialist tier (SR): Codex / Coder / Chat / GPT-4.1 / GPT-4o / Turbo / Fast

@@ -24,7 +24,6 @@ import {
 } from "react";
 import { composerRequiresModifier } from "../../composer-logic";
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
-import { syncBrowserChromeTheme } from "../../hooks/useTheme";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
 import { cn, randomUUID } from "../../lib/utils";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
@@ -51,23 +50,15 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { TEST_PRESETS } from "./weaveCanvas.logic";
-import { roleCardArt, roleCardMeta, roleCardPortrait } from "./WeaveProviderCards";
+import {
+  applyWeaveShellTheme,
+  roleCardArt,
+  roleCardMeta,
+  roleCardPortrait,
+} from "./WeaveProviderCards";
 import { resolveWeaveRoleModel, WeaveRoleModelPicker } from "./WeaveRoleModelPicker";
 
 type TestPreset = keyof typeof TEST_PRESETS;
-
-function applyPlannerShellTheme(art: string, aura: string, secondaryAura: string) {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-  root.setAttribute("data-weave-planner-theme", art);
-  root.style.setProperty("--weave-shell-aura", aura);
-  root.style.setProperty("--weave-shell-aura-2", secondaryAura);
-  try {
-    window.localStorage.setItem("weave:planner-theme", art);
-  } catch {}
-  syncBrowserChromeTheme();
-  void Promise.resolve(window.desktopBridge?.setTheme?.("dark")).catch(() => undefined);
-}
 
 interface StartProps {
   environmentId: EnvironmentId;
@@ -196,8 +187,8 @@ function WeaveStartForm(
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the active Planner's tarot palette to the outer Electron shell (sidebar, top header bar, and Windows titlebar)
   useLayoutEffect(() => {
     if (!syncStageShell) return;
-    applyPlannerShellTheme(planArt, planMeta.aura, planMeta.secondaryAura);
-  }, [planArt, planMeta.aura, planMeta.secondaryAura, syncStageShell]);
+    applyWeaveShellTheme(planArt);
+  }, [planArt, syncStageShell]);
   useProviderWorkspaceSnapshotRefresh({
     environmentId,
     gitCwd: cwd,

@@ -10,6 +10,7 @@ import { T, useGT } from "gt-react";
 import {
   createContext,
   memo,
+  type CSSProperties,
   type ReactNode,
   useContext,
   useEffect,
@@ -34,7 +35,11 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import type { ProviderCardDeck } from "../workflows/WeaveProviderCards";
+import {
+  roleCardMeta,
+  roleCardPortrait,
+  type ProviderCardDeck,
+} from "../workflows/WeaveProviderCards";
 
 /** Holds the page still behind the open picker; its lifetime is the popup element's. */
 function lockBackgroundScroll(popup: HTMLElement | null) {
@@ -373,16 +378,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         const target = takeOpenTarget(triggerRef.current);
         if (!target) return;
         // A shortcut aimed at the open picker moves within it instead of closing it.
-        (
-          event as typeof event & { preventBaseUIHandler?: () => void }
-        ).preventBaseUIHandler?.();
+        (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
         openTarget(target);
       }}
       className={cn(
         "min-w-0 shrink justify-between whitespace-nowrap",
-        props.compact
-          ? "max-w-42 shrink-0"
-          : !props.isComposerOwned && "max-w-48 sm:max-w-56",
+        props.compact ? "max-w-42 shrink-0" : !props.isComposerOwned && "max-w-48 sm:max-w-56",
         props.triggerClassName,
       )}
       disabled={props.disabled}
@@ -422,30 +423,54 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       ) : activeEntry && props.triggerLabel === undefined ? (
         // Narrow compacted composers hide the provider icon before truncating the name.
         <span data-chat-provider-model-picker-icon className="contents">
-          <ProviderInstanceIcon
-            driverKind={activeEntry.driverKind}
-            displayName={activeEntry.displayName}
-            accentColor={activeEntry.accentColor}
-            acpRegistryAgentId={activeEntry.acpRegistryAgentId}
-            acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
-            showBadge={showInstanceBadge}
-            className="size-4"
-            iconClassName={cn("size-4", props.activeProviderIconClassName)}
-            indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
-            badgeClassName={cn(
-              "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
-              size === "xs" && "shadow-none",
-            )}
-          />
+          {props.providerCards && props.isComposerOwned ? (
+            (() => {
+              const art = props.providerCards.artwork(activeEntry);
+              const meta = roleCardMeta(art);
+              return (
+                <span
+                  aria-hidden="true"
+                  className="weave-composer-mini-card"
+                  data-art={art}
+                  style={
+                    {
+                      "--weave-slot-aura": meta.aura,
+                      "--weave-slot-aura-2": meta.secondaryAura,
+                    } as CSSProperties
+                  }
+                >
+                  <img
+                    src={roleCardPortrait(art)}
+                    alt=""
+                    draggable={false}
+                    className="weave-composer-mini-portrait"
+                  />
+                </span>
+              );
+            })()
+          ) : (
+            <ProviderInstanceIcon
+              driverKind={activeEntry.driverKind}
+              displayName={activeEntry.displayName}
+              accentColor={activeEntry.accentColor}
+              acpRegistryAgentId={activeEntry.acpRegistryAgentId}
+              acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
+              showBadge={showInstanceBadge}
+              className="size-4"
+              iconClassName={cn("size-4", props.activeProviderIconClassName)}
+              indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
+              badgeClassName={cn(
+                "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
+                size === "xs" && "shadow-none",
+              )}
+            />
+          )}
         </span>
       ) : null}
       {props.isComposerOwned ? (
         <span {...triggerTextProps}>{triggerText}</span>
       ) : (
-        <SharedTooltipTrigger
-          render={<span {...triggerTextProps} />}
-          label={triggerTooltipContent}
-        >
+        <SharedTooltipTrigger render={<span {...triggerTextProps} />} label={triggerTooltipContent}>
           {triggerText}
         </SharedTooltipTrigger>
       )}
@@ -514,6 +539,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           <DialogPrimitive.Backdrop className="weave-stage-backdrop" />
           <DialogPrimitive.Viewport className="weave-stage-viewport">
             <DialogPrimitive.Popup
+              {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
               ref={(popup) => {
                 popupRef.current = popup;
                 const unlock = lockBackgroundScroll(popup);

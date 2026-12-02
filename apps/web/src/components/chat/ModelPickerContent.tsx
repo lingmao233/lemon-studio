@@ -96,6 +96,7 @@ type ModelPickerItem = {
   acpRegistryAgentId?: string | undefined;
   acpRegistryIconUrl?: string | undefined;
   continuationGroupKey?: string | undefined;
+  isDefault?: boolean | undefined;
   isLegacy?: boolean | undefined;
   isUnavailable?: boolean | undefined;
 };
@@ -635,6 +636,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           ...(model.shortName ? { shortName: model.shortName } : {}),
           ...(model.subProvider ? { subProvider: model.subProvider } : {}),
           ...(model.badge ? { badge: model.badge } : {}),
+          ...(model.isDefault ? { isDefault: true } : {}),
           ...(model.isLegacy ? { isLegacy: true } : {}),
           ...(model.isUnavailable ? { isUnavailable: true } : {}),
           instanceId,
@@ -769,6 +771,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             name: left.name,
             driverKind: left.driverKind,
             badge: left.badge,
+            isDefault: left.isDefault,
             isLegacy: left.isLegacy,
           }).rarity
         ];
@@ -779,10 +782,15 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             name: right.name,
             driverKind: right.driverKind,
             badge: right.badge,
+            isDefault: right.isDefault,
             isLegacy: right.isLegacy,
           }).rarity
         ];
-      return rightRank - leftRank;
+      if (rightRank !== leftRank) return rightRank - leftRank;
+      if (Boolean(left.isDefault) !== Boolean(right.isDefault)) {
+        return left.isDefault ? -1 : 1;
+      }
+      return 0;
     });
   })();
 
