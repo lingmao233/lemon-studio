@@ -19,6 +19,7 @@ import {
   antigravityServesT3Code,
   antigravitySessionMeta,
   antigravitySessionMode,
+  antigravityThinkingConfig,
   buildAntigravityPrompt,
 } from "./AntigravityAcpSupport.ts";
 
@@ -69,6 +70,33 @@ describe("antigravityServesT3Code", () => {
     ["custom", true],
   ] as const)("%s → %s", (version, serves) => {
     expect(antigravityServesT3Code(version)).toBe(serves);
+  });
+});
+
+describe("antigravityThinkingConfig", () => {
+  it("recognizes thought_level, thinking category, and standard reasoning select ids", () => {
+    const baseSelect = {
+      name: "Thinking Level",
+      type: "select" as const,
+      currentValue: "high",
+      options: [
+        { value: "low", name: "Low" },
+        { value: "high", name: "High" },
+      ],
+    };
+    expect(
+      antigravityThinkingConfig([{ ...baseSelect, id: "thought_level", category: "thought_level" }])
+        ?.id,
+    ).toBe("thought_level");
+    expect(
+      antigravityThinkingConfig([{ ...baseSelect, id: "custom_think", category: "thinking" }])?.id,
+    ).toBe("custom_think");
+    expect(antigravityThinkingConfig([{ ...baseSelect, id: "thought_level" }])?.id).toBe(
+      "thought_level",
+    );
+    expect(antigravityThinkingConfig([{ ...baseSelect, id: "reasoning_effort" }])?.id).toBe(
+      "reasoning_effort",
+    );
   });
 });
 

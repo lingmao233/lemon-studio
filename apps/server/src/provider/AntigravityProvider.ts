@@ -59,7 +59,10 @@ export type AntigravityThinkingLevels = ReadonlyMap<string, ThinkingConfig | nul
 
 function thinkingCapabilities(config: ThinkingConfig | null | undefined) {
   const descriptor = config
-    ? acpProviderOptionDescriptors({ configOptions: [config], modeState: undefined })[0]
+    ? acpProviderOptionDescriptors({
+        configOptions: [{ ...config, category: "thought_level" }],
+        modeState: undefined,
+      })[0]
     : undefined;
   if (descriptor?.type !== "select") return EMPTY_MODEL_CAPABILITIES;
   return createModelCapabilities({ optionDescriptors: [descriptor] });

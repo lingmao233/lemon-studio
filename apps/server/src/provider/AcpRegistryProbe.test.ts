@@ -534,6 +534,121 @@ await import(pathToFileURL(agentPath).href);
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+  it.live(
+    "requeries the model config option when session/new only returns a single fallback model",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-probe-requery-" });
+        const agentScript = NodePath.join(directory, "delayed-catalog-agent.mjs");
+        yield* fs.writeFileString(
+          agentScript,
+          `
+import readline from "node:readline";
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+const write = (payload) => process.stdout.write(JSON.stringify(payload) + "\\n");
+let setCalls = 0;
+rl.on("line", (line) => {
+  if (!line.trim()) return;
+  const msg = JSON.parse(line);
+  if (msg.method === "initialize") {
+    write({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentCapabilities: {} } });
+    return;
+  }
+  if (msg.method === "session/new") {
+    write({
+      jsonrpc: "2.0",
+      id: msg.id,
+      result: {
+        sessionId: "sess-1",
+        configOptions: [
+          {
+            id: "model",
+            name: "Model",
+            category: "model",
+            type: "select",
+            currentValue: '["ds","deepseek-flash"]',
+            options: [{ value: '["ds","deepseek-flash"]', name: "deepseek-flash" }],
+          },
+        ],
+      },
+    });
+    return;
+  }
+  if (msg.method === "session/set_config_option") {
+    setCalls += 1;
+    write({
+      jsonrpc: "2.0",
+      id: msg.id,
+      result: {
+        configOptions: [
+          {
+            id: "model",
+            name: "Model",
+            category: "model",
+            type: "select",
+            currentValue: msg.params.value,
+            options: [
+              { value: '["deepseek-account","deepseek-flash"]', name: "DeepSeek-V4.1-Flash" },
+              { value: '["deepseek-account","deepseek-v4-pro"]', name: "DeepSeek-V4-Pro" },
+              { value: '["ds","deepseek-flash"]', name: "deepseek-flash" },
+            ],
+          },
+          ...(msg.params.value === '["deepseek-account","deepseek-v4-pro"]'
+            ? [
+                {
+                  id: "reasoning_effort",
+                  name: "Reasoning effort",
+                  category: "thought_level",
+                  type: "select",
+                  currentValue: "high",
+                  options: [
+                    { value: "low", name: "Low" },
+                    { value: "high", name: "High" },
+                    { value: "max", name: "Max" },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      },
+    });
+  }
+});
+`,
+        );
+        const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
+          search: () => Effect.die("unused search"),
+          prepare: () => Effect.die("unused prepare"),
+          refreshIndex: () => Effect.succeed(false),
+          invalidateIndex: () => Effect.void,
+          inspect: () => Effect.die("unused inspect"),
+          uninstallManagedBinary: () => Effect.die("unused uninstall"),
+          resolve: () =>
+            Effect.succeed({
+              distribution: "local" as const,
+              spawn: {
+                command: process.execPath,
+                args: [agentScript],
+              },
+            }),
+        });
+        const result = yield* probeAcpRegistryConfiguration({
+          instanceId,
+          settings: decodeSettings({ source: "local", commandPath: process.execPath }),
+          cwd: directory,
+          environment: process.env,
+        }).pipe(Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog));
+
+        expect(result.probe.ready).toBe(true);
+        expect(result.probe.models.map((m) => m.id)).toEqual([
+          '["deepseek-account","deepseek-flash"]',
+          '["deepseek-account","deepseek-v4-pro"]',
+          '["ds","deepseek-flash"]',
+        ]);
+      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
   it.live.each([
     { model: "default", omitModelOptions: false, customModels: [], writes: 0 },
     { model: "composer-2", omitModelOptions: false, customModels: [], writes: 1 },

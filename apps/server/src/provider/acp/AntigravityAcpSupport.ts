@@ -30,6 +30,7 @@ import {
   type AcpRuntimePolicy,
 } from "@t3tools/provider-acp/server/clientPolicy";
 import type { AcpSessionModeState } from "@t3tools/provider-acp/server/runtimeModel";
+import { isAcpThoughtLevelOption } from "@t3tools/provider-acp/server/sessionConfig";
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import packageJson from "../../../package.json" with { type: "json" };
 import { normalizeAntigravitySessionUpdate } from "./AntigravityProtocol.ts";
@@ -241,16 +242,25 @@ export function antigravityRuntimeModeForSessionMode(modeId: string): RuntimeMod
 export function antigravityModelOptions(
   configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption>,
 ) {
-  const model = configOptions.find((option) => option.id === "model");
+  const model = configOptions.find(
+    (option) => option.id === "model" || option.category === "model",
+  );
   if (model?.type !== "select") return [];
   return model.options.flatMap((entry) => ("value" in entry ? [entry] : entry.options));
 }
 
-/** Runtime 1.4 reports thinking as its own option; 1.3 encoded it in the model ID. */
+/** Runtime 1.4+ reports thinking as its own option; 1.3 encoded it in the model ID. */
 export function antigravityThinkingConfig(
   configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption> | null | undefined,
 ) {
-  const option = configOptions?.find((candidate) => candidate.category === "thought_level");
+  const option = configOptions?.find(
+    (candidate) =>
+      candidate.type === "select" &&
+      (isAcpThoughtLevelOption(candidate) ||
+        candidate.id === "thought_level" ||
+        candidate.id === "thinking_level" ||
+        candidate.id === "reasoning_effort"),
+  );
   return option?.type === "select" ? option : undefined;
 }
 

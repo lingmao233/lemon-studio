@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
@@ -52,7 +53,6 @@ import {
   antigravityModelOptions,
   antigravityServesT3Code,
   antigravitySessionMode,
-  antigravityThinkingConfig,
   makeAntigravityAcpRuntime,
   OPEN_MODEL_ACCESS_RELEASE,
   type AntigravityAcpRuntimeInput,
@@ -496,7 +496,7 @@ export const AntigravityDriver: ProviderDriver<
       started: AcpSessionRuntime.AcpSessionRuntimeStartResult,
       runtime: Pick<
         AcpSessionRuntime.AcpSessionRuntime["Service"],
-        "getEvents" | "drainEvents" | "setModel"
+        "getEvents" | "drainEvents" | "setModel" | "getConfigOptions"
       >,
     ) {
       yield* provider.onSessionStarted(started);
@@ -512,12 +512,25 @@ export const AntigravityDriver: ProviderDriver<
           ? provider.onAvailableCommands(event.availableCommands)
           : Effect.void;
       }).pipe(Effect.forkScoped);
-      // Thinking levels differ per model and are reported only for the selected one.
+      // Thinking levels differ per model and are reported only for the selected one; probe every
+      // advertised model even when the initial session model itself reports no thinking option.
       const configOptions = started.sessionSetupResult.configOptions ?? [];
-      const current = configOptions.find((option) => option.id === "model")?.currentValue;
-      if (antigravityThinkingConfig(configOptions) !== undefined && typeof current === "string") {
-        for (const model of [...antigravityModelOptions(configOptions), { value: current }]) {
-          yield* runtime.setModel(model.value).pipe(Effect.ignore);
+      const modelConfig = configOptions.find(
+        (option) => option.id === "model" || option.category === "model",
+      );
+      const current = modelConfig?.type === "select" ? modelConfig.currentValue : undefined;
+      const models = antigravityModelOptions(configOptions);
+      if (models.length > 0 && typeof current === "string") {
+        const probeOrder = [
+          ...models.filter((model) => model.value !== current),
+          { value: current },
+        ];
+        for (const model of probeOrder) {
+          const switched = yield* runtime.setModel(model.value).pipe(Effect.result);
+          if (Result.isSuccess(switched)) {
+            const updated = yield* runtime.getConfigOptions;
+            yield* provider.onConfigOptionsUpdated(updated, { fromCatalogProbe: true });
+          }
         }
       }
       yield* runtime.drainEvents;

@@ -53,6 +53,10 @@ const COMMAND_ADVERTISEMENT_GRACE = "500 millis";
 // Agents that fetch their catalog after session setup (Qoder CLI, OpenCode)
 // settle it in seconds, not milliseconds; commands arrive much sooner.
 const MODEL_ADVERTISEMENT_GRACE = "5 seconds";
+// Some ACP agents register model providers asynchronously after `session/new` returns a single
+// fallback model and do not push a `config_option_update` afterward. Re-sending the current model
+// config option asks the agent to re-evaluate its live catalog using standard ACP protocol calls.
+const MODEL_CATALOG_REQUERY_DELAYS = ["350 millis", "800 millis", "1500 millis"] as const;
 const PROBE_SESSION_DELETE_TIMEOUT = "5 seconds";
 const MODEL_DISCOVERY_BATCH_TIMEOUT = "30 seconds";
 // Large catalogs list well over a hundred models; batches let the picker fill in as they finish.
@@ -660,13 +664,35 @@ export const probeAcpRegistryConfiguration = Effect.fn("AcpRegistryProbe.probeCo
         started.sessionSetupResult.models,
       );
 
+      const requeryModelCatalog = Effect.gen(function* () {
+        const modelOption = findModelConfigOption(started.sessionSetupResult.configOptions);
+        if (modelOption === undefined || !modelOption.currentValue) return;
+        for (const delay of MODEL_CATALOG_REQUERY_DELAYS) {
+          yield* Effect.sleep(delay);
+          if (yield* Deferred.isDone(modelsAdvertised)) return;
+          const response = yield* runtime
+            .setConfigOption(modelOption.id, modelOption.currentValue, { resendCurrentValue: true })
+            .pipe(Effect.option);
+          if (
+            Option.isSome(response) &&
+            acpRegistryAdvertisesModelCatalog(response.value.configOptions) &&
+            !(yield* Deferred.isDone(modelsAdvertised))
+          ) {
+            yield* Ref.set(configOptionsRef, response.value.configOptions);
+            yield* Deferred.succeed(modelsAdvertised, undefined);
+            return;
+          }
+        }
+      });
+
       yield* Effect.all(
         [
           hasInitialModels
             ? Effect.void
-            : Deferred.await(modelsAdvertised).pipe(
-                Effect.timeoutOption(MODEL_ADVERTISEMENT_GRACE),
-              ),
+            : Effect.raceFirst(
+                Deferred.await(modelsAdvertised),
+                requeryModelCatalog.pipe(Effect.andThen(Deferred.await(modelsAdvertised))),
+              ).pipe(Effect.timeoutOption(MODEL_ADVERTISEMENT_GRACE)),
           Deferred.await(commandsAdvertised).pipe(
             Effect.timeoutOption(COMMAND_ADVERTISEMENT_GRACE),
           ),
