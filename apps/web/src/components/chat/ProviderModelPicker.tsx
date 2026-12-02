@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
@@ -355,21 +356,187 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     />
   );
 
+  const triggerButton = (
+    <ComposerControl
+      ref={triggerRef}
+      aria-label={[
+        props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel,
+        props.triggerDetail,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      size={size}
+      data-chat-provider-model-picker="true"
+      data-composer-shortcut={props.triggerShortcuts}
+      onClick={(event) => {
+        if (!isMenuOpen || !docked) return;
+        const target = takeOpenTarget(triggerRef.current);
+        if (!target) return;
+        // A shortcut aimed at the open picker moves within it instead of closing it.
+        (
+          event as typeof event & { preventBaseUIHandler?: () => void }
+        ).preventBaseUIHandler?.();
+        openTarget(target);
+      }}
+      className={cn(
+        "min-w-0 shrink justify-between whitespace-nowrap",
+        props.compact
+          ? "max-w-42 shrink-0"
+          : !props.isComposerOwned && "max-w-48 sm:max-w-56",
+        props.triggerClassName,
+      )}
+      disabled={props.disabled}
+    />
+  );
+
+  const triggerInner = (
+    <span className={cn("flex min-w-0 flex-1 items-center", size === "xs" ? "gap-1" : "gap-1.5")}>
+      {selectedEntries && props.triggerLabel === undefined ? (
+        <span
+          data-chat-provider-model-picker-icon
+          className="flex shrink-0 items-center -space-x-1"
+          aria-hidden="true"
+        >
+          {selectedEntries
+            .slice(0, 3)
+            .map((selection) =>
+              selection.entry ? (
+                <ProviderInstanceIcon
+                  key={`${selection.instanceId}:${selection.model}`}
+                  driverKind={selection.entry.driverKind}
+                  displayName={selection.entry.displayName}
+                  accentColor={selection.entry.accentColor}
+                  acpRegistryAgentId={selection.entry.acpRegistryAgentId}
+                  acpRegistryIconUrl={selection.entry.acpRegistryIconUrl}
+                  className="size-4 rounded-full bg-(--chat-composer-glass-surface,var(--background)) ring-2 ring-(--chat-composer-glass-surface,var(--background))"
+                  iconClassName="size-4"
+                />
+              ) : null,
+            )}
+          {selectedEntries.length > 3 ? (
+            <span className="relative z-30 flex size-4 items-center justify-center rounded-full bg-(--chat-composer-glass-surface,var(--background)) text-3xs ring-2 ring-(--chat-composer-glass-surface,var(--background))">
+              +{selectedEntries.length - 3}
+            </span>
+          ) : null}
+        </span>
+      ) : activeEntry && props.triggerLabel === undefined ? (
+        // Narrow compacted composers hide the provider icon before truncating the name.
+        <span data-chat-provider-model-picker-icon className="contents">
+          <ProviderInstanceIcon
+            driverKind={activeEntry.driverKind}
+            displayName={activeEntry.displayName}
+            accentColor={activeEntry.accentColor}
+            acpRegistryAgentId={activeEntry.acpRegistryAgentId}
+            acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
+            showBadge={showInstanceBadge}
+            className="size-4"
+            iconClassName={cn("size-4", props.activeProviderIconClassName)}
+            indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
+            badgeClassName={cn(
+              "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
+              size === "xs" && "shadow-none",
+            )}
+          />
+        </span>
+      ) : null}
+      {props.isComposerOwned ? (
+        <span {...triggerTextProps}>{triggerText}</span>
+      ) : (
+        <SharedTooltipTrigger
+          render={<span {...triggerTextProps} />}
+          label={triggerTooltipContent}
+        >
+          {triggerText}
+        </SharedTooltipTrigger>
+      )}
+      {props.triggerSuffix}
+      {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
+        <Badge variant="outline" size="sm">
+          <T context="badge on a model that cannot be selected">Unavailable</T>
+        </Badge>
+      ) : null}
+    </span>
+  );
+
+  const popupBody = props.effortColumn ? (
+    <DockedPickerContext value={{ modelLabel: triggerTitle }}>
+      <div
+        className={cn(
+          "flex flex-col",
+          props.providerCards ? "h-full min-h-0" : "max-h-(--available-height)",
+        )}
+      >
+        {/* One fixed height, so a model with more options never resizes the popup. Short
+            windows shrink it and keep the footer. */}
+        <div
+          className={
+            props.providerCards
+              ? "flex min-h-0 flex-1 flex-col"
+              : "flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col"
+          }
+        >
+          {picker}
+          {!props.providerCards && effortPanel}
+        </div>
+        {props.footer}
+      </div>
+    </DockedPickerContext>
+  ) : (
+    picker
+  );
+
+  if (props.providerCards) {
+    return (
+      <DialogPrimitive.Root
+        open={isMenuOpen}
+        onOpenChange={(open, details) => {
+          if (
+            details.reason === "outside-press" &&
+            details.event.target instanceof Node &&
+            popupRef.current?.contains(details.event.target)
+          ) {
+            details.cancel();
+            return;
+          }
+          if (props.disabled) {
+            setIsMenuOpen(false);
+            return;
+          }
+          setIsMenuOpen(open);
+        }}
+        onOpenChangeComplete={(open) => {
+          const target = takeOpenTarget(triggerRef.current);
+          if (open && docked && target) openTarget(target);
+        }}
+      >
+        <DialogPrimitive.Trigger render={triggerButton}>{triggerInner}</DialogPrimitive.Trigger>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Backdrop className="weave-stage-backdrop" />
+          <DialogPrimitive.Viewport className="weave-stage-viewport">
+            <DialogPrimitive.Popup
+              ref={(popup) => {
+                popupRef.current = popup;
+                const unlock = lockBackgroundScroll(popup);
+                return () => {
+                  popupRef.current = null;
+                  unlock?.();
+                };
+              }}
+              initialFocus={popupRef}
+              className="weave-stage-modal"
+            >
+              {popupBody}
+            </DialogPrimitive.Popup>
+          </DialogPrimitive.Viewport>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    );
+  }
+
   return (
     <Popover
       open={isMenuOpen}
-      onOpenChange={(open, details) => {
-        // Embla stops the click at the end of a drag. Base UI can see it on the next
-        // card click, after its composed path has cleared. Its target is still inside.
-        if (
-          props.providerCards &&
-          details.reason === "outside-press" &&
-          details.event.target instanceof Node &&
-          popupRef.current?.contains(details.event.target)
-        ) {
-          details.cancel();
-          return;
-        }
+      onOpenChange={(open) => {
         if (props.disabled) {
           setIsMenuOpen(false);
           return;
@@ -381,109 +548,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         if (open && docked && target) openTarget(target);
       }}
     >
-      <PopoverTrigger
-        render={
-          <ComposerControl
-            ref={triggerRef}
-            aria-label={[
-              props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel,
-              props.triggerDetail,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-            size={size}
-            data-chat-provider-model-picker="true"
-            data-composer-shortcut={props.triggerShortcuts}
-            onClick={(event) => {
-              if (!isMenuOpen || !docked) return;
-              const target = takeOpenTarget(triggerRef.current);
-              if (!target) return;
-              // A shortcut aimed at the open picker moves within it instead of closing it.
-              (
-                event as typeof event & { preventBaseUIHandler?: () => void }
-              ).preventBaseUIHandler?.();
-              openTarget(target);
-            }}
-            className={cn(
-              "min-w-0 shrink justify-between whitespace-nowrap",
-              props.compact
-                ? "max-w-42 shrink-0"
-                : !props.isComposerOwned && "max-w-48 sm:max-w-56",
-              props.triggerClassName,
-            )}
-            disabled={props.disabled}
-          />
-        }
-      >
-        <span
-          className={cn("flex min-w-0 flex-1 items-center", size === "xs" ? "gap-1" : "gap-1.5")}
-        >
-          {selectedEntries && props.triggerLabel === undefined ? (
-            <span
-              data-chat-provider-model-picker-icon
-              className="flex shrink-0 items-center -space-x-1"
-              aria-hidden="true"
-            >
-              {selectedEntries
-                .slice(0, 3)
-                .map((selection) =>
-                  selection.entry ? (
-                    <ProviderInstanceIcon
-                      key={`${selection.instanceId}:${selection.model}`}
-                      driverKind={selection.entry.driverKind}
-                      displayName={selection.entry.displayName}
-                      accentColor={selection.entry.accentColor}
-                      acpRegistryAgentId={selection.entry.acpRegistryAgentId}
-                      acpRegistryIconUrl={selection.entry.acpRegistryIconUrl}
-                      className="size-4 rounded-full bg-(--chat-composer-glass-surface,var(--background)) ring-2 ring-(--chat-composer-glass-surface,var(--background))"
-                      iconClassName="size-4"
-                    />
-                  ) : null,
-                )}
-              {selectedEntries.length > 3 ? (
-                <span className="relative z-30 flex size-4 items-center justify-center rounded-full bg-(--chat-composer-glass-surface,var(--background)) text-3xs ring-2 ring-(--chat-composer-glass-surface,var(--background))">
-                  +{selectedEntries.length - 3}
-                </span>
-              ) : null}
-            </span>
-          ) : activeEntry && props.triggerLabel === undefined ? (
-            // Narrow compacted composers hide the provider icon before truncating the name.
-            <span data-chat-provider-model-picker-icon className="contents">
-              <ProviderInstanceIcon
-                driverKind={activeEntry.driverKind}
-                displayName={activeEntry.displayName}
-                accentColor={activeEntry.accentColor}
-                acpRegistryAgentId={activeEntry.acpRegistryAgentId}
-                acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
-                showBadge={showInstanceBadge}
-                className="size-4"
-                iconClassName={cn("size-4", props.activeProviderIconClassName)}
-                indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
-                badgeClassName={cn(
-                  "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
-                  size === "xs" && "shadow-none",
-                )}
-              />
-            </span>
-          ) : null}
-          {props.isComposerOwned ? (
-            <span {...triggerTextProps}>{triggerText}</span>
-          ) : (
-            <SharedTooltipTrigger
-              render={<span {...triggerTextProps} />}
-              label={triggerTooltipContent}
-            >
-              {triggerText}
-            </SharedTooltipTrigger>
-          )}
-          {props.triggerSuffix}
-          {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
-            <Badge variant="outline" size="sm">
-              <T context="badge on a model that cannot be selected">Unavailable</T>
-            </Badge>
-          ) : null}
-        </span>
-      </PopoverTrigger>
+      <PopoverTrigger render={triggerButton}>{triggerInner}</PopoverTrigger>
       <PopoverPopup
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
         ref={(popup) => {
@@ -496,14 +561,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }}
         initialFocus={isCoarsePointer ? popupRef : searchInputRef}
         align={props.popupAlign ?? "start"}
-        width={props.providerCards ? "provider-cards" : "auto"}
+        width="auto"
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
         {...(docked
           ? {
               side: "top" as const,
               collisionAvoidance: {
-                side: props.providerCards ? ("flip" as const) : ("shift" as const),
+                side: "shift" as const,
                 align: "shift" as const,
               },
             }
@@ -512,27 +577,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         padding="none"
         touchBackdrop
       >
-        {props.effortColumn ? (
-          <DockedPickerContext value={{ modelLabel: triggerTitle }}>
-            <div className="flex max-h-(--available-height) flex-col">
-              {/* One fixed height, so a model with more options never resizes the popup. Short
-                  windows shrink it and keep the footer. */}
-              <div
-                className={
-                  props.providerCards
-                    ? "flex min-h-0 flex-col"
-                    : "flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col"
-                }
-              >
-                {picker}
-                {!props.providerCards && effortPanel}
-              </div>
-              {props.footer}
-            </div>
-          </DockedPickerContext>
-        ) : (
-          picker
-        )}
+        {popupBody}
         {props.selectedModels === undefined && !docked ? (
           <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} />
         ) : null}

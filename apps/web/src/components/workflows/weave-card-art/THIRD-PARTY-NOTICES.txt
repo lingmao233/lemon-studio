@@ -9,11 +9,8 @@ Antigravity · antigravity.webp
 加工  原画等比例缩放并补透明边距，保留颜色与原始构图。项目公布 MIT 许可，完整条款见下文。
 
 Claude · claude.webp
-服装与造型参考  MX1951《原生家庭有些不好的Claude》，投稿 #8 第七张立绘。作者将这张自行创作或生成的图片以 CC0 1.0 发布。
-作者投稿  https://github.com/lmy414/ai-girl-stickers/issues/8
-固定原图  https://github.com/lmy414/ai-girl-stickers/blob/e4f7babbdbafdc16b3ad31f3816b174daed6adc1/dist/submissions/originals/claude/issue-08-007.png
-原图 SHA-256  879b7716aa9eaa2c10132956787022ccb9f0bcce9363fd4c2d0ac6480c290061
-加工  以原图和主题视觉为参考，为 Weave 重新生成白色无五官、低对比暖紫色块、双发带、礼裙与折扇的半身立绘。CC0 全文见下文。
+角色设定与视觉参考  Claude 大小姐（Claude娘）角色设定来自画师 ZipZipPipe（胖次狐），三视图与立绘参考 lmy414/ai-chan-sheets 与 opsCar/claude-daxiaojie-assets（CC BY-NC-SA 4.0）；原仓库 CC0 历史条款亦保留如下。
+加工  参照上述宫廷大小姐视觉设定与 Antigravity / DSH / Codex 统一步调，重新绘制无五官扁平矢量风格的铜橙波浪长发、橙花发饰黑丝带、米白荷叶边维多利亚宫廷礼裙与金边束腰半身透明立绘。
 
 DeepSeek Harness · dsh.webp    鲸尾女仆，蓝色短发、白色围裙和女仆头饰。
 Codex · codex.webp             银发龙娘，淡紫龙角、龙尾和披风。

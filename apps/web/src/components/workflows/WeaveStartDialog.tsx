@@ -14,9 +14,17 @@ import {
   GitBranchIcon,
   Settings2Icon,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { composerRequiresModifier } from "../../composer-logic";
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
+import { syncBrowserChromeTheme } from "../../hooks/useTheme";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
 import { cn, randomUUID } from "../../lib/utils";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
@@ -43,9 +51,23 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { TEST_PRESETS } from "./weaveCanvas.logic";
+import { roleCardArt, roleCardMeta, roleCardPortrait } from "./WeaveProviderCards";
 import { resolveWeaveRoleModel, WeaveRoleModelPicker } from "./WeaveRoleModelPicker";
 
 type TestPreset = keyof typeof TEST_PRESETS;
+
+function applyPlannerShellTheme(art: string, aura: string, secondaryAura: string) {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.setAttribute("data-weave-planner-theme", art);
+  root.style.setProperty("--weave-shell-aura", aura);
+  root.style.setProperty("--weave-shell-aura-2", secondaryAura);
+  try {
+    window.localStorage.setItem("weave:planner-theme", art);
+  } catch {}
+  syncBrowserChromeTheme();
+  void Promise.resolve(window.desktopBridge?.setTheme?.("dark")).catch(() => undefined);
+}
 
 interface StartProps {
   environmentId: EnvironmentId;
@@ -59,6 +81,10 @@ interface ChatProps extends StartProps {
   goal: string;
   onGoalChange: (goal: string) => void;
   blockedReason?: string | null;
+  stageHeader?: ReactNode;
+  stageFooter?: ReactNode;
+  stageCentered?: boolean;
+  stageVisible?: boolean;
 }
 
 export function WeaveChatComposer(props: ChatProps) {
@@ -98,7 +124,7 @@ function WeaveStartForm(
   const setGoal = chat?.onGoalChange ?? setDialogGoal;
   const [planChoice, setPlanChoice] = useState<ModelSelection | null>(null);
   const [workChoice, setWorkChoice] = useState<ModelSelection | null>(null);
-  const [test, setTest] = useState<TestPreset>("node-test");
+  const [test, setTest] = useState<TestPreset>("auto");
   const [rounds, setRounds] = useState("6");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,6 +181,23 @@ function WeaveStartForm(
   const workRole = resolveWeaveRoleModel(workChoice ?? fallback, entries, workChoice?.options);
   const planner = planRole.selection;
   const worker = workRole.selection;
+  const planArt = planRole.entry
+    ? roleCardArt(planRole.entry, settings.providerInstances[planRole.entry.instanceId]?.config)
+    : "claude";
+  const workArt = workRole.entry
+    ? roleCardArt(workRole.entry, settings.providerInstances[workRole.entry.instanceId]?.config)
+    : "dsh";
+  const planMeta = roleCardMeta(planArt);
+  const workMeta = roleCardMeta(workArt);
+  const hasThemedStage = Boolean(
+    chat && (chat.stageHeader !== undefined || chat.stageFooter !== undefined),
+  );
+  const syncStageShell = hasThemedStage && chat?.stageVisible !== false;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the active Planner's tarot palette to the outer Electron shell (sidebar, top header bar, and Windows titlebar)
+  useLayoutEffect(() => {
+    if (!syncStageShell) return;
+    applyPlannerShellTheme(planArt, planMeta.aura, planMeta.secondaryAura);
+  }, [planArt, planMeta.aura, planMeta.secondaryAura, syncStageShell]);
   useProviderWorkspaceSnapshotRefresh({
     environmentId,
     gitCwd: cwd,
@@ -391,10 +434,17 @@ function WeaveStartForm(
     />
   );
   if (props.variant === "chat") {
-    return (
+    const composerCard = (
       <section
         aria-label={gt("New collaboration")}
-        className="w-full min-w-0 space-y-2 rounded-2xl border border-border bg-background p-3 shadow-sm"
+        className="weave-collab-composer w-full min-w-0 space-y-2.5 rounded-2xl p-3.5"
+        style={
+          {
+            "--weave-planner-aura": planMeta.aura,
+            "--weave-planner-aura-2": planMeta.secondaryAura,
+            "--weave-worker-aura": workMeta.aura,
+          } as CSSProperties
+        }
       >
         {goalInput}
         <div className="flex flex-wrap items-end gap-x-2 gap-y-2">
@@ -445,6 +495,57 @@ function WeaveStartForm(
         )}
         {status}
       </section>
+    );
+
+    if (props.stageHeader === undefined && props.stageFooter === undefined) {
+      return composerCard;
+    }
+
+    return (
+      <div
+        className="weave-collab-theme"
+        data-planner-art={planArt}
+        style={
+          {
+            "--weave-planner-aura": planMeta.aura,
+            "--weave-planner-aura-2": planMeta.secondaryAura,
+            "--weave-worker-aura": workMeta.aura,
+          } as CSSProperties
+        }
+      >
+        <div className="weave-collab-backdrop" aria-hidden="true">
+          <span className="weave-collab-moon" />
+          <span className="weave-collab-rings" />
+          <img
+            key={planArt}
+            src={roleCardPortrait(planArt)}
+            alt=""
+            draggable={false}
+            className="weave-collab-silhouette"
+          />
+          <span className="weave-collab-vignette" />
+        </div>
+        <div className="weave-collab-stage-orbs" aria-hidden="true" />
+        <div className="weave-collab-scroll scrollbar-gutter-both">
+          <div
+            className={cn(
+              "relative z-10 mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col gap-4 px-5 py-6",
+              props.stageCentered ? "justify-center" : "justify-end",
+            )}
+          >
+            <div className="weave-collab-crest-pill" aria-hidden="true">
+              <span className="weave-collab-crest-star">✦</span>
+              <span className="weave-collab-crest-epithet">{planMeta.epithet}</span>
+              {planRole.entry ? (
+                <span className="weave-collab-crest-name">{planRole.entry.displayName}</span>
+              ) : null}
+            </div>
+            {props.stageHeader}
+            {composerCard}
+            {props.stageFooter}
+          </div>
+        </div>
+      </div>
     );
   }
   return (

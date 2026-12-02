@@ -3,8 +3,8 @@
 @import "tailwindcss";
 @import "./components/workflows/weave-provider-cards.css";
 
-@custom-variant dark (&:is(.dark, .dark *));
-@custom-variant light (&:not(.dark, .dark *));
+@custom-variant dark (&:is(.dark, .dark *, [data-weave-planner-theme], [data-weave-planner-theme] *));
+@custom-variant light (&:not(.dark, .dark *, [data-weave-planner-theme], [data-weave-planner-theme] *));
 /* Window Controls Overlay: active when Electron exposes native titlebar control geometry. */
 @custom-variant wco (&:is(.wco, .wco *));
 

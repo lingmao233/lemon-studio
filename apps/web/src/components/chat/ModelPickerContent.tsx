@@ -24,6 +24,7 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -75,10 +76,12 @@ import {
 import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 import {
+  roleCardMeta,
   WeaveProviderCards,
   type ProviderCardDeck,
   type ProviderCardView,
 } from "../workflows/WeaveProviderCards";
+import { classifyGachaModel, GACHA_RARITY_WEIGHT } from "./gachaModelCatalog.logic";
 
 type ModelPickerItem = {
   slug: string;
@@ -746,10 +749,40 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       result = result.filter((m) => m.instanceId === selectedInstanceId);
     }
 
-    return sortProviderModelItems(result, {
+    const sorted = sortProviderModelItems(result, {
       favoriteModelKeys: favoritesSet,
       groupFavorites: selectedInstanceId !== "favorites",
       instanceOrder: selectedInstanceId === "favorites" ? instanceOrder : [],
+    });
+    if (!props.providerCards) return sorted;
+    // In card-loadout mode, rank models within favorites / non-favorites by capability tier (SP > SSR > SR > R).
+    return sorted.toSorted((left, right) => {
+      if (selectedInstanceId !== "favorites") {
+        const leftFav = favoritesSet.has(providerModelKey(left.instanceId, left.slug));
+        const rightFav = favoritesSet.has(providerModelKey(right.instanceId, right.slug));
+        if (leftFav !== rightFav) return leftFav ? -1 : 1;
+      }
+      const leftRank =
+        GACHA_RARITY_WEIGHT[
+          classifyGachaModel({
+            slug: left.slug,
+            name: left.name,
+            driverKind: left.driverKind,
+            badge: left.badge,
+            isLegacy: left.isLegacy,
+          }).rarity
+        ];
+      const rightRank =
+        GACHA_RARITY_WEIGHT[
+          classifyGachaModel({
+            slug: right.slug,
+            name: right.name,
+            driverKind: right.driverKind,
+            badge: right.badge,
+            isLegacy: right.isLegacy,
+          }).rarity
+        ];
+      return rightRank - leftRank;
     });
   })();
 
@@ -993,18 +1026,33 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 props.docked ? "max-sm:h-56 max-sm:w-full max-sm:max-w-none" : "max-h-86.5",
               )
         }
-        // Docked, the popup sets the height; a minimum here would overflow short windows.
-        style={
-          props.docked
-            ? undefined
-            : isSearching
-              ? { height: searchHeight }
-              : {
-                  minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS} + 1px), calc(var(--spacing) * 86.5))`,
-                }
-        }
         data-model-picker-content="true"
         data-card-view={props.providerCards ? cardView : undefined}
+        data-stage-art={
+          props.providerCards && selectedEntry
+            ? props.providerCards.artwork(selectedEntry)
+            : undefined
+        }
+        style={
+          props.providerCards
+            ? (() => {
+                const art = selectedEntry
+                  ? props.providerCards.artwork(selectedEntry)
+                  : "antigravity";
+                const meta = roleCardMeta(art);
+                return {
+                  "--weave-stage-aura": meta.aura,
+                  "--weave-stage-aura-2": meta.secondaryAura,
+                } as CSSProperties;
+              })()
+            : props.docked
+              ? undefined
+              : isSearching
+                ? { height: searchHeight }
+                : {
+                    minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS} + 1px), calc(var(--spacing) * 86.5))`,
+                  }
+        }
       >
         {props.providerCards ? (
           <WeaveProviderCards
@@ -1303,6 +1351,17 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         favoriteStarOnHover={selectedInstanceId === "favorites" && !isSearching}
                         showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
                         showNewBadge={model.badge === "new"}
+                        gachaRarity={
+                          props.providerCards
+                            ? classifyGachaModel({
+                                slug: model.slug,
+                                name: model.name,
+                                driverKind: model.driverKind,
+                                badge: model.badge,
+                                isLegacy: model.isLegacy,
+                              }).rarity
+                            : undefined
+                        }
                         unavailable={model.isUnavailable === true}
                         jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
                         disabledReason={disabledReason}

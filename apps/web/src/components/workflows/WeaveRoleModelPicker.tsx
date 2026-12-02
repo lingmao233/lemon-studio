@@ -11,18 +11,19 @@ import {
 } from "@t3tools/shared/model";
 import { msg, useGT, useMessages } from "gt-react";
 import { GaugeIcon } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type CSSProperties, useState } from "react";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ComposerEffortColumn } from "../chat/ComposerModelEffort";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
-import { roleCardArt } from "./WeaveProviderCards";
+import { roleCardArt, roleCardMeta, roleCardPortrait } from "./WeaveProviderCards";
 import {
   CustomModelServiceDialog,
   useCanManageCustomModelServices,
 } from "../settings/CustomModelServiceDialog";
 import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function resolveWeaveRoleModel(
   selection: ModelSelection | null,
@@ -177,12 +178,50 @@ export function WeaveRoleModelPicker({
             onChange(createModelSelection(instanceId, selection.model, next)),
         }
       : null;
+  const currentArt = entry ? roleCardArt(entry, providerConfig) : null;
+  const currentArtMeta = currentArt ? roleCardMeta(currentArt) : null;
   return (
     <div
       role="group"
       aria-label={picker.triggerAriaLabel}
-      className="flex min-w-0 flex-wrap items-center gap-x-1"
+      data-weave-role-slot=""
+      className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"
+      style={
+        currentArtMeta
+          ? ({
+              "--weave-slot-aura": currentArtMeta.aura,
+              "--weave-slot-aura-2": currentArtMeta.secondaryAura,
+            } as CSSProperties)
+          : undefined
+      }
     >
+      {currentArt && currentArtMeta && (
+        <SharedTooltipTrigger
+          label={`${entry?.displayName ?? ""} · ${currentArtMeta.epithet}`}
+          render={
+            <button
+              type="button"
+              className="weave-role-mini-card"
+              data-art={currentArt}
+              data-rarity={currentArtMeta.rarity}
+              disabled={picker.disabled}
+              aria-label={picker.triggerAriaLabel}
+              onClick={() => {
+                setOpenToCurrentCard(false);
+                setOpen(true);
+              }}
+            />
+          }
+        >
+          <img
+            src={roleCardPortrait(currentArt)}
+            alt=""
+            draggable={false}
+            className="weave-role-mini-portrait"
+          />
+          <span className="weave-role-mini-shine" aria-hidden="true" />
+        </SharedTooltipTrigger>
+      )}
       <ProviderModelPicker
         {...picker}
         {...(compact ? ({ size: "xs", triggerClassName: "max-w-full" } as const) : {})}
@@ -201,7 +240,9 @@ export function WeaveRoleModelPicker({
           setOpen(next);
         }}
         footer={
-          openGateway ? <div className="border-t border-border p-1">{openGateway}</div> : undefined
+          openGateway ? (
+            <div className="weave-picker-footer border-t border-border p-1">{openGateway}</div>
+          ) : undefined
         }
         onInstanceModelChange={(nextId, nextModel) =>
           onChange(pickModelSelection(selection, nextId, nextModel))

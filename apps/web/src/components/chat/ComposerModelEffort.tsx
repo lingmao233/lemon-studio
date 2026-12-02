@@ -188,6 +188,26 @@ const COLUMN_ROW =
   "flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm text-foreground outline-none hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] disabled:cursor-not-allowed disabled:opacity-64";
 const COLUMN_LABEL = "px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs";
 
+const EFFORT_TIER_HINTS: Readonly<Record<1 | 2 | 3 | 4 | 5, string>> = {
+  1: msg("极速轻思"),
+  2: msg("轻量敏捷"),
+  3: msg("均衡思考"),
+  4: msg("深度推演"),
+  5: msg("全功率超频"),
+};
+
+function resolveEffortTier(id: string, label: string, index: number, total: number): 1 | 2 | 3 | 4 | 5 {
+  const key = `${id} ${label}`.toLowerCase();
+  if (/(?:max|xhigh|extra[\s_-]*high|ultrathink|极限|超高|最高)/u.test(key)) return 5;
+  if (/(?:^|\b)(?:high|高)(?:\b|$)/u.test(key)) return 4;
+  if (/(?:medium|normal|balanced|中|默认|default)/u.test(key)) return 3;
+  if (/(?:minimal|none|off|最低|关闭|极低)/u.test(key)) return 1;
+  if (/(?:^|\b)(?:low|低)(?:\b|$)/u.test(key)) return 2;
+  if (/(?:^|\b)(?:on|开|开启)(?:\b|$)/u.test(key)) return 4;
+  const scaled = total <= 1 ? 3 : Math.max(1, Math.min(5, Math.round(((index + 1) / total) * 5)));
+  return scaled as 1 | 2 | 3 | 4 | 5;
+}
+
 function ColumnRow(props: {
   label: string;
   /** Shown on hover; the column is too narrow to print it under the label. */
@@ -197,9 +217,12 @@ function ColumnRow(props: {
   tabStop: boolean;
   isDefault?: boolean | undefined;
   disabled?: boolean;
+  tier?: 1 | 2 | 3 | 4 | 5;
+  tierHint?: string | undefined;
   onPick: () => void;
 }) {
   const gt = useGT();
+  const tier = props.tier ?? 3;
   const rowProps = {
     type: "button",
     role: "radio",
@@ -208,6 +231,7 @@ function ColumnRow(props: {
     "data-effort-row": true,
     // Focus lands on a level after a model pick, and a typed letter finds one by its label.
     "data-effort-level": props.label,
+    "data-effort-tier": tier,
     // Up and Down move between rows.
     tabIndex: props.tabStop ? 0 : -1,
     className: COLUMN_ROW,
@@ -215,7 +239,19 @@ function ColumnRow(props: {
   } as const;
   const content = (
     <>
-      <span className="min-w-0 flex-1 truncate">{props.label}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate leading-snug">{props.label}</span>
+        {props.tierHint ? (
+          <span className="weave-effort-sub truncate" aria-hidden="true">
+            {props.tierHint}
+          </span>
+        ) : null}
+      </span>
+      <span className="weave-effort-pips" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((pip) => (
+          <i key={pip} className="weave-effort-pip" data-lit={pip <= tier ? "true" : undefined} />
+        ))}
+      </span>
       {props.selected ? (
         <>
           {props.isDefault ? (
@@ -223,7 +259,7 @@ function ColumnRow(props: {
               {gt("Default", { $context: "marks the default option" })}
             </span>
           ) : null}
-          <CheckIcon aria-hidden="true" className="size-3.5" />
+          <CheckIcon aria-hidden="true" className="size-3.5 shrink-0" />
         </>
       ) : props.isDefault ? (
         <span className="text-muted-foreground/70 text-xs">
@@ -345,6 +381,8 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
                 ? gt("On", { $context: "option state" })
                 : gt("Off", { $context: "option state" })
             }
+            tier={value ? 4 : 1}
+            tierHint={value ? gt("深度推理开启") : gt("极速直出")}
             selected={(control.descriptor.currentValue === true) === value}
             tabStop={(control.descriptor.currentValue === true) === value}
             onPick={() => traits.changeBoolean(descriptor.id, value)}
@@ -365,18 +403,23 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
           {messages(ULTRATHINK_IN_BODY_NOTE)}
         </div>
       ) : null}
-      {choices.map((option, index) => (
-        <ColumnRow
-          key={option.id}
-          label={option.label}
-          selected={option.id === value}
-          tabStop={shown ? option.id === value : index === 0}
-          description={option.description}
-          isDefault={option.isDefault}
-          disabled={locked}
-          onPick={() => traits.changeSelect(control.descriptor, option.id)}
-        />
-      ))}
+      {choices.map((option, index) => {
+        const tier = resolveEffortTier(option.id, option.label, index, choices.length);
+        return (
+          <ColumnRow
+            key={option.id}
+            label={option.label}
+            tier={tier}
+            tierHint={messages(EFFORT_TIER_HINTS[tier])}
+            selected={option.id === value}
+            tabStop={shown ? option.id === value : index === 0}
+            description={option.description}
+            isDefault={option.isDefault}
+            disabled={locked}
+            onPick={() => traits.changeSelect(control.descriptor, option.id)}
+          />
+        );
+      })}
     </div>
   );
 }

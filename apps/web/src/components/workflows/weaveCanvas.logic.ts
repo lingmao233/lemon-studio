@@ -3,13 +3,17 @@ import type { WorkflowRun, WorkflowStep } from "@t3tools/contracts";
 export const WEAVE_WORKFLOW = "weave-collaboration";
 
 export const TEST_PRESETS = {
-  "node-test": "node --test --test-reporter=tap",
-  "npm-test": "npm test",
-  "bun-test": "bun test",
-  pytest: "python -m pytest",
-  "cargo-test": "cargo test",
-  "go-test": "go test ./...",
-  "dotnet-test": "dotnet test",
+  auto: "自动识别项目测试（推荐，无需手动选择）",
+  none: "无需运行测试（仅由模型复核）",
+  "node-test-web": "前端模块测试（仅 Web，快速）",
+  "node-test-apps": "应用模块测试（Web 与服务端）",
+  "node-test": "Node 全量内置测试",
+  "npm-test": "npm 项目测试",
+  "bun-test": "Bun 项目测试",
+  pytest: "Python 项目测试（pytest）",
+  "cargo-test": "Rust 项目测试（Cargo）",
+  "go-test": "Go 项目测试",
+  "dotnet-test": ".NET 项目测试",
 } as const;
 
 export type WeavePhase = "plan" | "task" | "dispatch" | "worker" | "verify" | "review" | "replan";

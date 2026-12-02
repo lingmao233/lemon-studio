@@ -12,6 +12,25 @@ import { AppRoot } from "./AppRoot";
 import { whenLocaleReady } from "./i18n/runtime";
 import { chunkLoadState } from "./lib/chunkReloadGuard";
 
+// Boot into the saved Planner tarot sanctuary theme immediately so the outer shell never flashes white.
+if (typeof document !== "undefined") {
+  let savedTheme = "claude";
+  try {
+    const raw = window.localStorage.getItem("weave:planner-theme");
+    if (
+      raw === "claude" ||
+      raw === "antigravity" ||
+      raw === "dsh" ||
+      raw === "codex" ||
+      raw === "custom"
+    ) {
+      savedTheme = raw;
+    }
+  } catch {}
+  document.documentElement.dataset.weavePlannerTheme = savedTheme;
+  void Promise.resolve(window.desktopBridge?.setTheme?.("dark")).catch(() => undefined);
+}
+
 const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
 

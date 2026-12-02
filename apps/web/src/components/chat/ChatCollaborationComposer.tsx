@@ -3,12 +3,17 @@ import { useLayoutEffect, useRef, type ComponentProps } from "react";
 import { Button } from "../ui/button";
 import { WeaveChatComposer } from "../workflows/WeaveStartDialog";
 import { type ComposerThreadTarget, useComposerDraftStore } from "../../composerDraftStore";
-import { cn } from "../../lib/utils";
 import { DraftHeroHeadline } from "./DraftHeroHeadline";
 
 type Props = Omit<
   ComponentProps<typeof WeaveChatComposer>,
-  "goal" | "onGoalChange" | "blockedReason"
+  | "goal"
+  | "onGoalChange"
+  | "blockedReason"
+  | "stageHeader"
+  | "stageFooter"
+  | "stageCentered"
+  | "stageVisible"
 > &
   ComponentProps<typeof DraftHeroHeadline> & {
     draftTarget: ComposerThreadTarget;
@@ -45,49 +50,48 @@ export default function ChatCollaborationComposer({
       ref={section}
       hidden={!visible}
       aria-label={gt("Two-model collaboration")}
-      className="scrollbar-gutter-both absolute inset-0 z-20 overflow-y-auto bg-background"
+      className="weave-collab-stage absolute inset-0 z-20 overflow-hidden"
     >
-      <div
-        className={cn(
-          "mx-auto flex min-h-full w-full max-w-(--chat-content-max-width) flex-col gap-4 px-5 py-6",
-          draftId ? "justify-center" : "justify-end",
-        )}
-      >
-        {draftId ? (
-          <DraftHeroHeadline
-            draftId={draftId}
-            activeProjectRef={activeProjectRef}
-            activeProjectTitle={activeProjectTitle}
-          />
-        ) : null}
-        <WeaveChatComposer
-          {...form}
-          goal={goal}
-          onGoalChange={(value) => setPrompt(draftTarget, value)}
-          onStarted={(runId) => {
-            const draft = useComposerDraftStore.getState().getComposerDraft(draftTarget);
-            if (draft?.prompt === goal) setPrompt(draftTarget, "");
-            form.onStarted(runId);
-          }}
-          blockedReason={
-            needsWorktree
-              ? gt(
-                  "This worktree has not been created yet. Choose the current project folder to start a collaboration.",
-                )
-              : null
-          }
-        />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {needsWorktree ? (
-            <Button variant="outline" size="xs" onClick={onUseProjectFolder}>
-              {gt("Use current project folder")}
+      <WeaveChatComposer
+        {...form}
+        goal={goal}
+        onGoalChange={(value) => setPrompt(draftTarget, value)}
+        onStarted={(runId) => {
+          const draft = useComposerDraftStore.getState().getComposerDraft(draftTarget);
+          if (draft?.prompt === goal) setPrompt(draftTarget, "");
+          form.onStarted(runId);
+        }}
+        blockedReason={
+          needsWorktree
+            ? gt(
+                "This worktree has not been created yet. Choose the current project folder to start a collaboration.",
+              )
+            : null
+        }
+        stageCentered={Boolean(draftId)}
+        stageVisible={visible}
+        stageHeader={
+          draftId ? (
+            <DraftHeroHeadline
+              draftId={draftId}
+              activeProjectRef={activeProjectRef}
+              activeProjectTitle={activeProjectTitle}
+            />
+          ) : null
+        }
+        stageFooter={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {needsWorktree ? (
+              <Button variant="outline" size="xs" onClick={onUseProjectFolder}>
+                {gt("Use current project folder")}
+              </Button>
+            ) : null}
+            <Button className="ms-auto" variant="ghost" size="xs" onClick={onSingleChat}>
+              {gt("Single-model chat")}
             </Button>
-          ) : null}
-          <Button className="ms-auto" variant="ghost" size="xs" onClick={onSingleChat}>
-            {gt("Single-model chat")}
-          </Button>
-        </div>
-      </div>
+          </div>
+        }
+      />
     </section>
   );
 }

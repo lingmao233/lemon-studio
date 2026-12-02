@@ -279,9 +279,10 @@ function resolveBrowserChromeSurface(): HTMLElement {
 export function syncBrowserChromeTheme() {
   if (typeof document === "undefined" || typeof getComputedStyle === "undefined") return;
   const rootStyles = getComputedStyle(document.documentElement);
-  const themeChromeColor = document.documentElement.dataset.themeId
-    ? normalizeThemeColor(rootStyles.getPropertyValue("--app-chrome-background"))
-    : null;
+  const themeChromeColor =
+    document.documentElement.dataset.themeId || document.documentElement.dataset.weavePlannerTheme
+      ? normalizeThemeColor(rootStyles.getPropertyValue("--app-chrome-background"))
+      : null;
   const surfaceColor = normalizeThemeColor(
     getComputedStyle(resolveBrowserChromeSurface()).backgroundColor,
   );
@@ -369,13 +370,21 @@ function syncDesktopTheme(
   if (typeof window === "undefined") return;
   const bridge = window.desktopBridge;
   const halves = readStoredThemeHalves();
-  const desktopTheme = resolveDesktopTheme(theme, followSystem, appearanceMode, halves);
+  const plannerActive =
+    typeof document !== "undefined" && Boolean(document.documentElement.dataset.weavePlannerTheme);
+  const desktopTheme = plannerActive
+    ? "dark"
+    : resolveDesktopTheme(theme, followSystem, appearanceMode, halves);
   if (!bridge || typeof bridge.setTheme !== "function" || lastDesktopTheme === desktopTheme) {
     return;
   }
 
   lastDesktopTheme = desktopTheme;
-  void syncDesktopThemePreference(bridge, theme, followSystem, appearanceMode, halves).catch(
+  void (
+    plannerActive
+      ? Promise.resolve(bridge.setTheme("dark"))
+      : syncDesktopThemePreference(bridge, theme, followSystem, appearanceMode, halves)
+  ).catch(
     (cause: unknown) => {
       const error = isDesktopThemeSyncError(cause)
         ? cause
