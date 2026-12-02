@@ -6,6 +6,16 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 export const suites = {
+  auto: ["auto-detect", "(automatically select the matching test suite for this project)"],
+  none: ["none", "(skip automated tests; verify by workspace diff and review only)"],
+  "node-test-web": ["node", "--test", "--test-reporter=tap", "apps/web/test/**/*.test.mjs"],
+  "node-test-apps": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "apps/web/test/**/*.test.mjs",
+    "apps/server/src/**/*.test.mjs",
+  ],
   "node-test": ["node", "--test", "--test-reporter=tap"],
   "npm-test": ["npm", "test"],
   "bun-test": ["bun", "test"],
@@ -225,20 +235,94 @@ export async function releaseBaseline(project, runId) {
     await git(project, ["update-ref", "-d", baselineRef(runId), present.stdout.trim()]);
 }
 
+async function pathExists(filePath) {
+  return NodeFSP.access(filePath).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function hasMatchingFile(dir, pattern, maxDepth = 4) {
+  if (maxDepth < 0) return false;
+  try {
+    const entries = await NodeFSP.readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isFile() && pattern.test(entry.name)) return true;
+      if (entry.isDirectory() && entry.name !== "node_modules" && entry.name !== ".git") {
+        if (await hasMatchingFile(NodePath.join(dir, entry.name), pattern, maxDepth - 1)) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export async function resolveAutoPreset(project) {
+  if (await hasMatchingFile(NodePath.join(project, "apps", "web", "test"), /\.test\.mjs$/)) {
+    return "node-test-web";
+  }
+  if (await pathExists(NodePath.join(project, "Cargo.toml"))) return "cargo-test";
+  if (await pathExists(NodePath.join(project, "go.mod"))) return "go-test";
+  if (
+    (await pathExists(NodePath.join(project, "bun.lock"))) ||
+    (await pathExists(NodePath.join(project, "bun.lockb")))
+  ) {
+    return "bun-test";
+  }
+  try {
+    const pkg = JSON.parse(await NodeFSP.readFile(NodePath.join(project, "package.json"), "utf8"));
+    const script = typeof pkg?.scripts?.test === "string" ? pkg.scripts.test.trim() : "";
+    if (script && !/no test specified/i.test(script)) return "npm-test";
+  } catch {
+    /* ignore */
+  }
+  for (const marker of ["pyproject.toml", "pytest.ini", "conftest.py"]) {
+    if (await pathExists(NodePath.join(project, marker))) return "pytest";
+  }
+  try {
+    const rootEntries = await NodeFSP.readdir(project);
+    if (rootEntries.some((name) => /\.(?:csproj|sln)$/i.test(name))) return "dotnet-test";
+    if (rootEntries.some((name) => /\.test\.m?js$/i.test(name))) return "node-test";
+  } catch {
+    /* ignore */
+  }
+  if (await hasMatchingFile(NodePath.join(project, "test"), /\.test\.m?js$/i)) return "node-test";
+  if (await hasMatchingFile(NodePath.join(project, "tests"), /\.test\.m?js$/i)) return "node-test";
+  return "none";
+}
+
 export async function verify(project, base, preset, signal) {
   if (!Object.hasOwn(suites, preset) || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(base))
     throw new Error("测试命令或基线版本无效。");
-  const command = suites[preset].join(" ");
+  const effectivePreset = preset === "auto" ? await resolveAutoPreset(project) : preset;
+  const command =
+    effectivePreset === "none"
+      ? preset === "auto"
+        ? "自动识别：未检测到测试套件，跳过测试仅做改动复核"
+        : "无需运行测试（仅模型复核）"
+      : (preset === "auto" ? `[auto → ${effectivePreset}] ` : "") +
+        suites[effectivePreset].join(" ");
   let test;
-  try {
-    const [bin, ...args] = await testCommand(preset);
-    const env = { ...process.env };
-    // Inherited test-runner IPC makes a nested node --test silently skip discovery.
-    delete env.NODE_TEST_CONTEXT;
-    test = await run(bin, args, project, { signal, env, timeout: testTimeout, limit: 16_000 });
-  } catch (error) {
-    signal?.throwIfAborted();
-    test = { exitCode: null, output: String(error), timedOut: false };
+  if (effectivePreset === "none") {
+    test = {
+      exitCode: 0,
+      output: "未执行自动化测试命令，仅记录工作区改动供决策模型复核。",
+      timedOut: false,
+    };
+  } else {
+    try {
+      const [bin, ...args] = await testCommand(effectivePreset);
+      const env = { ...process.env };
+      // Inherited test-runner IPC makes a nested node --test silently skip discovery.
+      delete env.NODE_TEST_CONTEXT;
+      test = await run(bin, args, project, { signal, env, timeout: testTimeout, limit: 16_000 });
+    } catch (error) {
+      signal?.throwIfAborted();
+      test = { exitCode: null, output: String(error), timedOut: false };
+    }
   }
   let diff = "";
   let changes = [];
@@ -263,18 +347,21 @@ export async function verify(project, base, preset, signal) {
   }
   const passMarkers = {
     "node-test": /^# pass [1-9]\d*\s*$/m,
+    "node-test-web": /^# pass [1-9]\d*\s*$/m,
+    "node-test-apps": /^# pass [1-9]\d*\s*$/m,
     "bun-test": /\b[1-9]\d* pass(?:ed)?\b/,
     pytest: /\b[1-9]\d* passed\b/,
     "cargo-test": /test result: ok\. [1-9]\d* passed/,
   };
   const noTests =
+    effectivePreset !== "none" &&
     test.exitCode === 0 &&
-    ((Object.hasOwn(passMarkers, preset) && !passMarkers[preset].test(test.output)) ||
-      (preset === "go-test" &&
+    ((Object.hasOwn(passMarkers, effectivePreset) && !passMarkers[effectivePreset].test(test.output)) ||
+      (effectivePreset === "go-test" &&
         !test.output
           .split(/\r?\n/)
           .some((line) => /^ok\s/.test(line) && !/\[no tests to run\]/.test(line))) ||
-      (["npm-test", "dotnet-test"].includes(preset) &&
+      (["npm-test", "dotnet-test"].includes(effectivePreset) &&
         /^No tests? (?:were |was |is )?(?:found|available|discovered)\b/im.test(test.output)));
   return {
     command,

@@ -328,6 +328,10 @@ export const WorkflowAnswerInput = Schema.Struct({
 export const WorkflowRunResumeInput = Schema.Struct({ runId: Schema.String });
 
 const WeaveTestPreset = Schema.Literals([
+  "auto",
+  "none",
+  "node-test-web",
+  "node-test-apps",
   "node-test",
   "npm-test",
   "bun-test",
