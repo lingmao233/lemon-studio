@@ -13117,5 +13117,20 @@
   "6c276c30cda4dda0": "Föregående leverantörskort",
   "12a76434de8dbbbd": "Nästa leverantörskort",
   "167963d1e125bb8f": "Bildkällor för korten",
-  "d017fb964d1d3e54": "Leverantörskort"
+  "d017fb964d1d3e54": "Leverantörskort",
+  "234ac734d630dcd9": "Checklista för målet",
+  "17dd8f17f7f50b44": "Granskning av målet",
+  "e96b2911a5d12031": "Fil",
+  "15df3aa3eddc46c8": "Uppfyllt",
+  "4dccb48528cb04d2": "Blockerat",
+  "74e062f1ce59199e": "Underlag saknas",
+  "63f4575f5d1cc3c3": "Verifieringsmetod",
+  "558a9d0b38fa9258": "Underlag",
+  "20389b78f61e27d3": "Den utförande modellen åtgärdar bristerna tills planeringsmodellen har verifierat varje krav. Du kan stoppa körningen när som helst.",
+  "2aecddccc9357bbc": "Målläge",
+  "4e84d543c67d28e9": "Oberoende test krävs",
+  "0dfc582858939130": "Överhoppat",
+  "0ac333358b9d385a": "Externt beroende",
+  "1d1c5802a0e6da16": "Återupptaget",
+  "29ea79cb3aeabe1a": "Svar"
 }

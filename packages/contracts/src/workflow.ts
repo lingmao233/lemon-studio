@@ -348,9 +348,14 @@ export const WeaveRunStartInput = Schema.Struct({
   planner: ModelSelection,
   worker: ModelSelection,
   testPreset: WeaveTestPreset,
-  maxRounds: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+  goalMode: Schema.optionalKey(Schema.Boolean),
+  maxRounds: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))),
   runtimeMode: Schema.optionalKey(RuntimeMode),
-});
+}).check(
+  Schema.makeFilter((input) => input.goalMode === true || input.maxRounds !== undefined, {
+    expected: "a round limit for a fixed-round collaboration",
+  }),
+);
 
 export const WorkflowRunCancelInput = Schema.Struct({
   runId: Schema.String,

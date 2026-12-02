@@ -87,6 +87,10 @@ import { WEAVE_WORKFLOW } from "./weaveCanvas.logic";
 
 const WeaveCanvas = lazy(() => import("./WeaveCanvas"));
 
+function isOpenGoalBlocker(run: WorkflowRun, question: WorkflowQuestion) {
+  return run.workflow === WEAVE_WORKFLOW && /^goal-blocked-\d+$/.test(question.name);
+}
+
 /** An agent's thread, as a step names it: the linked environment it is in, or null for this one. */
 export interface WorkflowThreadTarget {
   readonly threadId: string;
@@ -546,6 +550,18 @@ export function WorkflowRunFeed({
           )}
         </header>
 
+        {node.questions
+          .filter((question) => isOpenGoalBlocker(run, question))
+          .map((question) => (
+            <div key={question.name} className="mt-4">
+              <WorkflowQuestionCard
+                environmentId={environmentId}
+                question={question}
+                onOpenThread={onOpenThread}
+              />
+            </div>
+          ))}
+
         {run.workflow === WEAVE_WORKFLOW && steps !== undefined ? (
           <Suspense fallback={null}>
             <WeaveCanvas
@@ -574,15 +590,17 @@ export function WorkflowRunFeed({
                 <div className="max-w-2xl">{pause(null, run.pauses, run.detail)}</div>
               </div>
             ) : null}
-            {node.questions.map((question) => (
-              <div key={question.name} className="mt-4">
-                <WorkflowQuestionCard
-                  environmentId={environmentId}
-                  question={question}
-                  onOpenThread={onOpenThread}
-                />
-              </div>
-            ))}
+            {node.questions
+              .filter((question) => !isOpenGoalBlocker(run, question))
+              .map((question) => (
+                <div key={question.name} className="mt-4">
+                  <WorkflowQuestionCard
+                    environmentId={environmentId}
+                    question={question}
+                    onOpenThread={onOpenThread}
+                  />
+                </div>
+              ))}
           </>
         ) : (
           <div className="mt-4 flex flex-col gap-4 @2xl/feed:flex-row @2xl/feed:items-start">
@@ -984,16 +1002,17 @@ function WorkflowTimeline({
 }) {
   const gt = useGT();
   const completed = node.run.status === "completed";
-  const ask = (asked: WorkflowQuestion) => (
-    <div className="ms-8 mt-1 mb-2">
-      <WorkflowQuestionCard
-        environmentId={environmentId}
-        question={asked}
-        onOpenThread={onOpenThread}
-        inline
-      />
-    </div>
-  );
+  const ask = (asked: WorkflowQuestion) =>
+    isOpenGoalBlocker(node.run, asked) ? null : (
+      <div className="ms-8 mt-1 mb-2">
+        <WorkflowQuestionCard
+          environmentId={environmentId}
+          question={asked}
+          onOpenThread={onOpenThread}
+          inline
+        />
+      </div>
+    );
   const beatRow = (beat: WorkflowBeat, sub = false) => (
     <WorkflowBeatRow
       environmentId={environmentId}

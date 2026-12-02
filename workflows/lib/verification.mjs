@@ -204,6 +204,30 @@ export async function snapshot(project, signal) {
   }
 }
 
+// Inspect the same Git tree that the verifier recorded, including uncommitted work.
+// Never dereference a link, traverse outside the project, or dump file contents into the journal.
+export async function snapshotContains(project, tree, file, quote, signal) {
+  if (
+    !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(tree) ||
+    !file ||
+    file.length > 1024 ||
+    /[\\:\x00-\x1f]/.test(file) ||
+    file
+      .split("/")
+      .some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git")
+  )
+    return false;
+  const info = await git(project, ["--literal-pathspecs", "ls-tree", "-z", tree, "--", file], {
+    signal,
+  });
+  const [, oid] = /^100(?:644|755) blob ([0-9a-f]{40,64})\t/.exec(info.stdout) ?? [];
+  if (!oid) return false;
+  const size = Number((await git(project, ["cat-file", "-s", oid], { signal })).stdout.trim());
+  if (!Number.isSafeInteger(size) || size > 1024 * 1024) return false;
+  const blob = await git(project, ["cat-file", "blob", oid], { signal, limit: size + 1 });
+  return !blob.stdout.includes("\0") && blob.stdout.replace(/\r\n/g, "\n").includes(quote);
+}
+
 function baselineRef(runId) {
   return (
     "refs/weave-studio/baselines/" + NodeCrypto.createHash("sha256").update(runId).digest("hex")
@@ -356,7 +380,8 @@ export async function verify(project, base, preset, signal) {
   const noTests =
     effectivePreset !== "none" &&
     test.exitCode === 0 &&
-    ((Object.hasOwn(passMarkers, effectivePreset) && !passMarkers[effectivePreset].test(test.output)) ||
+    ((Object.hasOwn(passMarkers, effectivePreset) &&
+      !passMarkers[effectivePreset].test(test.output)) ||
       (effectivePreset === "go-test" &&
         !test.output
           .split(/\r?\n/)
@@ -365,6 +390,7 @@ export async function verify(project, base, preset, signal) {
         /^No tests? (?:were |was |is )?(?:found|available|discovered)\b/im.test(test.output)));
   return {
     command,
+    testExecuted: effectivePreset !== "none",
     exitCode: test.exitCode,
     timedOut: test.timedOut,
     passed: test.exitCode === 0 && !test.timedOut && !noTests && !diffError,

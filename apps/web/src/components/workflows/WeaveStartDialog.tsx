@@ -48,6 +48,7 @@ import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
+import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { TEST_PRESETS } from "./weaveCanvas.logic";
 import {
@@ -117,6 +118,7 @@ function WeaveStartForm(
   const [workChoice, setWorkChoice] = useState<ModelSelection | null>(null);
   const [test, setTest] = useState<TestPreset>("auto");
   const [rounds, setRounds] = useState("6");
+  const [goalMode, setGoalMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -209,9 +211,7 @@ function WeaveStartForm(
     project &&
     ready(planner) &&
     ready(worker) &&
-    Number.isInteger(maxRounds) &&
-    maxRounds >= 1 &&
-    maxRounds <= 20;
+    (goalMode || (Number.isInteger(maxRounds) && maxRounds >= 1 && maxRounds <= 20));
 
   const submit = async () => {
     if (!valid || !project || !planner || !worker || inFlight.current) return;
@@ -224,7 +224,7 @@ function WeaveStartForm(
       planner,
       worker,
       testPreset: test,
-      maxRounds,
+      ...(goalMode ? { goalMode } : { maxRounds }),
     };
     const signature = JSON.stringify(payload);
     if (!retry.current || retry.current.payload !== signature)
@@ -326,8 +326,43 @@ function WeaveStartForm(
       </div>
     </div>
   );
+  const goalModeDescription = gt(
+    "The worker keeps addressing gaps until the planner verifies every requirement. You can stop the run at any time.",
+  );
+  const goalModeToggle = (
+    <label
+      htmlFor={id + "-goal-mode"}
+      className={cn(
+        "inline-flex shrink-0 cursor-pointer items-center gap-2 font-medium",
+        chat ? "text-xs" : "text-sm",
+      )}
+    >
+      <span id={id + "-goal-mode-label"}>{gt("Goal mode")}</span>
+      <Switch
+        id={id + "-goal-mode"}
+        size="sm"
+        checked={goalMode}
+        onCheckedChange={setGoalMode}
+        disabled={busy}
+        aria-labelledby={id + "-goal-mode-label"}
+        aria-describedby={id + "-goal-mode-description"}
+      />
+    </label>
+  );
+  const goalModeHelp = (
+    <p
+      id={id + "-goal-mode-description"}
+      className={cn(
+        "text-xs",
+        chat ? "opacity-80" : "text-muted-foreground",
+        chat && !goalMode && "sr-only",
+      )}
+    >
+      {goalModeDescription}
+    </p>
+  );
   const verificationFields = (
-    <div className="grid grid-cols-[1fr_7rem] gap-3">
+    <div className={cn("grid gap-3", !goalMode && "grid-cols-[1fr_7rem]")}>
       <div className="space-y-1.5">
         <Label htmlFor={id + "-test"}>{gt("Verification command")}</Label>
         <Select
@@ -348,19 +383,21 @@ function WeaveStartForm(
           </SelectPopup>
         </Select>
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={id + "-rounds"}>{gt("Round limit")}</Label>
-        <Input
-          id={id + "-rounds"}
-          type="number"
-          min={1}
-          max={20}
-          step={1}
-          disabled={busy}
-          value={rounds}
-          onChange={(event) => setRounds(event.target.value)}
-        />
-      </div>
+      {!goalMode && (
+        <div className="space-y-1.5">
+          <Label htmlFor={id + "-rounds"}>{gt("Round limit")}</Label>
+          <Input
+            id={id + "-rounds"}
+            type="number"
+            min={1}
+            max={20}
+            step={1}
+            disabled={busy}
+            value={rounds}
+            onChange={(event) => setRounds(event.target.value)}
+          />
+        </div>
+      )}
     </div>
   );
   const status = (
@@ -441,6 +478,7 @@ function WeaveStartForm(
         <div className="flex flex-wrap items-end gap-x-2 gap-y-2">
           <div className="min-w-0 flex-1 basis-58">{roleFields}</div>
           <div className="ms-auto flex items-center gap-1">
+            {goalModeToggle}
             <Popover>
               <PopoverTrigger
                 render={
@@ -477,6 +515,7 @@ function WeaveStartForm(
             </Button>
           </div>
         </div>
+        {goalModeHelp}
         {!project && !locked && <div className="border-t pt-2">{projectField}</div>}
         {blocked && props.workspaceRoot && (
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -562,6 +601,10 @@ function WeaveStartForm(
             {goalInput}
           </div>
           {roleFields}
+          <div className="space-y-1.5">
+            {goalModeToggle}
+            {goalModeHelp}
+          </div>
           {verificationFields}
           {status}
         </DialogPanel>

@@ -42,6 +42,7 @@ import { cn } from "../../lib/utils";
 import { useQuietThreadShell } from "../../state/entities";
 import {
   buildWeaveCanvas,
+  goalCriteriaAt,
   listField,
   resultFields,
   textField,
@@ -56,6 +57,12 @@ const PHASE = {
   plan: {
     label: msg("Plan"),
     icon: GitBranchIcon,
+    ink: "text-info-foreground",
+    tile: "bg-info/15",
+  },
+  criteria: {
+    label: msg("Goal checklist"),
+    icon: ClipboardListIcon,
     ink: "text-info-foreground",
     tile: "bg-info/15",
   },
@@ -89,6 +96,18 @@ const PHASE = {
     ink: "text-warning-foreground",
     tile: "bg-warning/15",
   },
+  audit: {
+    label: msg("Goal audit"),
+    icon: ListChecksIcon,
+    ink: "text-info-foreground",
+    tile: "bg-info/15",
+  },
+  blocker: {
+    label: msg("External dependency"),
+    icon: CircleAlertIcon,
+    ink: "text-warning-foreground",
+    tile: "bg-warning/15",
+  },
   replan: {
     label: msg("Replan"),
     icon: GitBranchIcon,
@@ -98,6 +117,10 @@ const PHASE = {
 } as const satisfies Record<WeavePhase, unknown>;
 
 const STATE = {
+  waiting: { label: msg("Waiting"), icon: CircleDotIcon, color: "text-warning-foreground" },
+  blocked: { label: msg("Blocked"), icon: CircleAlertIcon, color: "text-warning-foreground" },
+  resumed: { label: msg("Resumed"), icon: ArrowUpRightIcon, color: "text-info-foreground" },
+  skipped: { label: msg("Skipped"), icon: CircleDashedIcon, color: "text-muted-foreground" },
   pending: { label: msg("Planned"), icon: CircleDashedIcon, color: "text-muted-foreground" },
   running: { label: msg("Running"), icon: CircleDotIcon, color: "text-info-foreground" },
   completed: { label: msg("Completed"), icon: CheckIcon, color: "text-success-foreground" },
@@ -111,7 +134,7 @@ const STATE = {
 } as const satisfies Record<WeaveState, unknown>;
 
 type CardNode = Node<{ item: WeaveItem; focused: boolean }, "weaveCard">;
-type LaneNode = Node<{ heading: string }, "weaveLane">;
+type LaneNode = Node<{ heading: string; columns: number }, "weaveLane">;
 type FlowNode = CardNode | LaneNode;
 
 function Card({ data }: NodeProps<CardNode>) {
@@ -164,7 +187,10 @@ function Card({ data }: NodeProps<CardNode>) {
 
 function Lane({ data }: NodeProps<LaneNode>) {
   return (
-    <div className="pointer-events-none h-33 w-211 rounded-xl border border-secondary-label/30 bg-muted-foreground/5 px-4 pt-2 text-2xs font-medium text-secondary-label">
+    <div
+      style={{ width: 844 + (data.columns - 4) * 214 }}
+      className="pointer-events-none h-33 rounded-xl border border-secondary-label/30 bg-muted-foreground/5 px-4 pt-2 text-2xs font-medium text-secondary-label"
+    >
       {data.heading}
     </div>
   );
@@ -190,6 +216,87 @@ function Code({ children }: { children: string }) {
     </pre>
   );
 }
+
+function GoalChecklist({
+  criteria,
+  checks,
+}: {
+  criteria: ReadonlyArray<Record<string, unknown>>;
+  checks: unknown;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  if (criteria.length === 0) return null;
+  const sources = new Map([
+    ["test", gt("Test output")],
+    ["diff", gt("Git diff")],
+    ["file", gt("File")],
+    ["report", gt("Agent reply")],
+  ]);
+  const byId = new Map(
+    (Array.isArray(checks) ? checks : []).map((raw) => {
+      const check = resultFields(raw);
+      return [textField(check.id), check] as const;
+    }),
+  );
+  return (
+    <ol aria-label={gt("Goal checklist")} className="space-y-3">
+      {criteria.map((criterion) => {
+        const id = textField(criterion.id);
+        const check = byId.get(id);
+        const source =
+          check?.source === "verification"
+            ? criterion.verificationKind === "change-scope"
+              ? gt("Changed files")
+              : m(PHASE.verify.label)
+            : sources.get(textField(check?.source));
+        const note = textField(check?.note);
+        const quote = textField(check?.quote);
+        const method = textField(criterion.verification);
+        return (
+          <li key={id} className="space-y-1 rounded-md border bg-muted/20 px-3 py-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-sm font-medium whitespace-pre-wrap break-words">
+                {textField(criterion.requirement)}
+              </p>
+              {Array.isArray(checks) ? (
+                <span
+                  className={cn(
+                    "text-xs",
+                    check?.status === "met" ? "text-success-foreground" : "text-warning-foreground",
+                  )}
+                >
+                  {check?.status === "met"
+                    ? gt("Met")
+                    : check?.status === "blocked"
+                      ? gt("Blocked")
+                      : gt("Missing evidence")}
+                </span>
+              ) : null}
+            </div>
+            {method ? (
+              <p className="text-xs text-muted-foreground">
+                {gt("Verification method")} · {method}
+              </p>
+            ) : null}
+            {criterion.requiresTest === true ? (
+              <p className="text-xs text-muted-foreground">{gt("Independent test required")}</p>
+            ) : null}
+            {note ? <p className="text-sm whitespace-pre-wrap break-words">{note}</p> : null}
+            {check?.status === "met" && quote ? (
+              <Evidence
+                label={[gt("Evidence"), source, textField(check?.path)].filter(Boolean).join(" · ")}
+              >
+                <Code>{quote}</Code>
+              </Evidence>
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Inspector({
   item,
   steps,
@@ -204,7 +311,9 @@ function Inspector({
   const gt = useGT();
   const m = useMessages();
   const { phase, step, task } = item;
-  const fields = resultFields(step?.result);
+  const checkingClaims = phase === "audit" && !item.auditVerified;
+  const fields = resultFields(checkingClaims ? null : step?.result);
+  const externalBlocker = resultFields(fields.externalBlocker);
   const evidence =
     phase === "verify" && typeof fields.pages === "number" && fields.pages > 0
       ? verificationEvidence(steps, item.round)
@@ -212,8 +321,9 @@ function Inspector({
   const complete = evidence !== null && evidence.received === fields.pages ? evidence.fields : null;
   const role = PHASE[phase];
   const status = STATE[item.state];
-  const target = step?.threadId
-    ? { threadId: step.threadId, environmentId: step.environmentId }
+  const agent = item.agentStep ?? step;
+  const target = agent?.threadId
+    ? { threadId: agent.threadId, environmentId: agent.environmentId }
     : null;
   const shell = useQuietThreadShell(
     target === null
@@ -266,15 +376,29 @@ function Inspector({
         </p>
       ) : null}
       {plain(gt("Summary"), fields.summary)}
+      {plain(gt("Blockers"), item.blockerReason)}
+      {phase === "blocker" ? plain(gt("Answer"), fields.choice) : null}
       {plain(gt("Reason"), fields.reason)}
       {plain(gt("Instructions"), task?.instructions ?? fields.instructions)}
       {task && task.dependsOn.length > 0
         ? plain(gt("Depends on"), task.dependsOn.join(", "))
         : null}
       {plain(gt("Worker test report"), fields.tests)}
-      {plain(gt("Blockers"), listField(fields.blockers).join("\n"))}
+      {plain(
+        gt("Blockers"),
+        [
+          ...listField(fields.blockers),
+          textField(externalBlocker.dependency),
+          textField(externalBlocker.actionNeeded),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      )}
       {code(gt("Test command"), fields.command)}
-      {phase === "verify" && step?.result !== null && step?.result !== undefined ? (
+      {phase === "verify" &&
+      fields.testExecuted !== false &&
+      step?.result !== null &&
+      step?.result !== undefined ? (
         <p className="text-xs text-muted-foreground">
           {typeof fields.exitCode === "number"
             ? gt("Exit code {code}", { code: fields.exitCode })
@@ -291,10 +415,18 @@ function Inspector({
       {code(gt("Changed files"), complete?.changes ?? listField(fields.changes).join("\n"))}
       {code(gt("Git diff"), complete?.diff ?? fields.diff)}
       {plain(gt("Review feedback"), fields.feedback)}
+      {phase === "criteria" || phase === "audit" ? (
+        <GoalChecklist
+          criteria={goalCriteriaAt(steps, item.round)}
+          checks={phase === "audit" ? fields.checks : undefined}
+        />
+      ) : null}
       {plain(gt("Next task"), fields.nextTaskId)}
-      {typeof step?.result === "string" ? code(gt("Recorded result"), step.result) : null}
+      {!checkingClaims && typeof step?.result === "string"
+        ? code(gt("Recorded result"), step.result)
+        : null}
       {plain(gt("Step detail"), step?.detail)}
-      {plain(gt("Agent reply"), step?.said)}
+      {checkingClaims ? null : plain(gt("Agent reply"), step?.said)}
     </section>
   );
 }
@@ -338,6 +470,7 @@ function RunGraph({
       focusable: false,
       zIndex: -1,
       data: {
+        columns: group.columns,
         heading:
           gt("Plan v{version} · Round {round}", { version: group.version, round: group.number }) +
           (group.title ? "  /  " + group.title : ""),

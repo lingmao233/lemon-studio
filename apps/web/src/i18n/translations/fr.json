@@ -13110,5 +13110,20 @@
   "6c276c30cda4dda0": "Carte de fournisseur précédente",
   "12a76434de8dbbbd": "Carte de fournisseur suivante",
   "167963d1e125bb8f": "Crédits des illustrations",
-  "d017fb964d1d3e54": "Cartes des fournisseurs"
+  "d017fb964d1d3e54": "Cartes des fournisseurs",
+  "234ac734d630dcd9": "Liste des exigences",
+  "17dd8f17f7f50b44": "Vérification de l’objectif",
+  "e96b2911a5d12031": "Fichier",
+  "15df3aa3eddc46c8": "Satisfait",
+  "4dccb48528cb04d2": "Bloqué",
+  "74e062f1ce59199e": "Preuves manquantes",
+  "63f4575f5d1cc3c3": "Méthode de vérification",
+  "558a9d0b38fa9258": "Éléments de preuve",
+  "20389b78f61e27d3": "Le modèle d’exécution comble les lacunes jusqu’à ce que le modèle de planification vérifie chaque exigence. Vous pouvez arrêter l’exécution à tout moment.",
+  "2aecddccc9357bbc": "Mode objectif",
+  "4e84d543c67d28e9": "Test indépendant requis",
+  "0dfc582858939130": "Ignoré",
+  "0ac333358b9d385a": "Dépendance externe",
+  "1d1c5802a0e6da16": "Repris",
+  "29ea79cb3aeabe1a": "Réponse"
 }

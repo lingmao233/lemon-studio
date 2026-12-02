@@ -13105,5 +13105,20 @@
   "6c276c30cda4dda0": "Tarjeta de proveedor anterior",
   "12a76434de8dbbbd": "Tarjeta de proveedor siguiente",
   "167963d1e125bb8f": "Créditos de las ilustraciones",
-  "d017fb964d1d3e54": "Tarjetas de proveedores"
+  "d017fb964d1d3e54": "Tarjetas de proveedores",
+  "234ac734d630dcd9": "Lista de requisitos",
+  "17dd8f17f7f50b44": "Revisión del objetivo",
+  "e96b2911a5d12031": "Archivo",
+  "15df3aa3eddc46c8": "Cumplido",
+  "4dccb48528cb04d2": "Bloqueado",
+  "74e062f1ce59199e": "Faltan pruebas",
+  "63f4575f5d1cc3c3": "Método de verificación",
+  "558a9d0b38fa9258": "Pruebas",
+  "20389b78f61e27d3": "El modelo ejecutor sigue corrigiendo lo que falta hasta que el planificador verifica todos los requisitos. Puedes detener la ejecución en cualquier momento.",
+  "2aecddccc9357bbc": "Modo por objetivos",
+  "4e84d543c67d28e9": "Se requiere una prueba independiente",
+  "0dfc582858939130": "Omitido",
+  "0ac333358b9d385a": "Dependencia externa",
+  "1d1c5802a0e6da16": "Reanudado",
+  "29ea79cb3aeabe1a": "Respuesta"
 }

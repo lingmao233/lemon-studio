@@ -13119,5 +13119,20 @@
   "6c276c30cda4dda0": "Previous provider card",
   "12a76434de8dbbbd": "Next provider card",
   "167963d1e125bb8f": "Card artwork credits",
-  "d017fb964d1d3e54": "Provider cards"
+  "d017fb964d1d3e54": "Provider cards",
+  "234ac734d630dcd9": "Goal checklist",
+  "17dd8f17f7f50b44": "Goal audit",
+  "e96b2911a5d12031": "File",
+  "15df3aa3eddc46c8": "Met",
+  "4dccb48528cb04d2": "Blocked",
+  "74e062f1ce59199e": "Missing evidence",
+  "63f4575f5d1cc3c3": "Verification method",
+  "558a9d0b38fa9258": "Evidence",
+  "20389b78f61e27d3": "The worker keeps addressing gaps until the planner verifies every requirement. You can stop the run at any time.",
+  "2aecddccc9357bbc": "Goal mode",
+  "4e84d543c67d28e9": "Independent test required",
+  "0dfc582858939130": "Skipped",
+  "0ac333358b9d385a": "External dependency",
+  "1d1c5802a0e6da16": "Resumed",
+  "29ea79cb3aeabe1a": "Answer"
 }

@@ -205,6 +205,153 @@ const page = (
 );
 
 describe("WorkflowRunsView", () => {
+  it.each(["已处理，继续", "结束本次协作"])(
+    "answers a goal's external dependency above its canvas with %s",
+    async (choice) => {
+      const title = "The tests need access to the staging server.";
+      const askName = "goal-blocked-1";
+      setup(
+        {
+          runs: [
+            run({
+              workflow: "weave-collaboration",
+              runId: "goal",
+              title: "Verify staging",
+              status: "waiting",
+            }),
+          ],
+          questions: [
+            {
+              runId: "goal",
+              name: askName,
+              askedAt: at(4),
+              thread: null,
+              request: { title, choices: ["已处理，继续", "结束本次协作"] },
+            },
+          ],
+        },
+        { goal: [step({ name: askName, kind: "ask", status: "running", endedAt: null })] },
+      );
+      await using _desktop = await desktop();
+      await using screen = await render(page("goal"));
+      const question = screen.getByRole("region", { name: title });
+      await expect.element(question).toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: "External dependency · Waiting" }))
+        .toBeInTheDocument();
+      // The native workflow question has exactly one answer control per choice.
+      await screen.getByRole("button", { name: choice, exact: true }).click();
+      await vi.waitFor(() =>
+        expect(state.commands).toEqual([
+          ["workflow answer", { runId: "goal", name: askName, choice }],
+        ]),
+      );
+    },
+  );
+  it("shows the verified evidence and remaining requirements in a goal audit", async () => {
+    setup(
+      {
+        runs: [run({ workflow: "weave-collaboration", runId: "goal", title: "Fix search" })],
+        questions: [],
+      },
+      {
+        goal: [
+          step({
+            name: "goal-criteria",
+            kind: "agent",
+            result: {
+              criteria: [
+                {
+                  id: "empty",
+                  requirement: "Handle empty queries",
+                  verification: "Test an empty query",
+                },
+                {
+                  id: "accent",
+                  requirement: "Match accents",
+                  verification: "Test an accented query",
+                },
+                {
+                  id: "reply",
+                  requirement: "Report the outcome in Chinese",
+                  verification: "Read the worker's summary",
+                  responseOnly: true,
+                },
+                {
+                  id: "count",
+                  requirement: "Two tests pass",
+                  verification: "Check the test count",
+                  verificationKind: "test-summary",
+                },
+                {
+                  id: "scope",
+                  requirement: "Only change search.ts",
+                  verification: "Check the changed files",
+                  verificationKind: "change-scope",
+                },
+              ],
+            },
+          }),
+          step({
+            name: "goal-audit-1",
+            kind: "step",
+            result: {
+              decision: "revise",
+              feedback: "Add missing coverage.",
+              checks: [
+                {
+                  id: "empty",
+                  status: "met",
+                  source: "test",
+                  path: "",
+                  quote: "ok 1 - empty queries",
+                  note: "",
+                },
+                {
+                  id: "accent",
+                  status: "missing",
+                  source: "test",
+                  path: "",
+                  quote: "invented passing test",
+                  note: "No accented query was exercised.",
+                },
+                {
+                  id: "reply",
+                  status: "met",
+                  source: "report",
+                  path: "",
+                  quote: "已验证空查询。",
+                  note: "The worker's actual reply is in Chinese.",
+                },
+                { id: "count", status: "met", source: "verification", quote: "2 passed" },
+                { id: "scope", status: "met", source: "verification", quote: "M search.ts" },
+              ],
+            },
+          }),
+        ],
+      },
+    );
+    await using _desktop = await desktop();
+    await using screen = await render(page("goal"));
+    const details = screen.getByRole("region", { name: "Selected step" });
+    await expect.element(details).toMatchTextContent("Revision requested");
+    const checklist = details.getByRole("list", { name: "Goal checklist" });
+    await expect.element(checklist).toMatchTextContent("Handle empty queries");
+    await expect.element(checklist).toMatchTextContent("ok 1 - empty queries");
+    await expect.element(checklist).toMatchTextContent("Missing evidence");
+    await expect.element(checklist).not.toMatchTextContent("invented passing test");
+    await expect.element(checklist).toMatchTextContent("No accented query was exercised.");
+    await expect
+      .element(checklist.getByRole("heading", { name: "Evidence · Agent reply" }))
+      .toBeVisible();
+    await expect.element(checklist).toMatchTextContent("已验证空查询。");
+    await expect
+      .element(checklist.getByRole("heading", { name: "Evidence · Test run" }))
+      .toBeVisible();
+    await expect
+      .element(checklist.getByRole("heading", { name: "Evidence · Changed files" }))
+      .toBeVisible();
+  });
   it("opens the real test evidence and review feedback from collaboration nodes", async () => {
     setup(
       {

@@ -8,6 +8,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
+import { getTranslationsSnapshot, GTProvider } from "gt-react";
 import { useState, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
@@ -15,7 +16,8 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../test/render";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
-import { WeaveChatComposer } from "./WeaveStartDialog";
+import { initializeI18n } from "../../i18n/initializeI18n";
+import WeaveStartDialog, { WeaveChatComposer } from "./WeaveStartDialog";
 
 const environmentId = EnvironmentId.make("local");
 const instanceId = ProviderInstanceId.make("codex");
@@ -639,6 +641,49 @@ describe("New chat collaboration", () => {
       },
     });
   });
+  it.each(["chat", "dialog"] as const)(
+    "runs both roles in goal mode from the %s",
+    async (entry) => {
+      reset();
+      const started = vi.fn();
+      await using _screen = await render(
+        entry === "chat" ? (
+          <Draft initialProjectId="project" onStarted={started} />
+        ) : (
+          <WeaveStartDialog environmentId={environmentId} onStarted={started} onClose={() => {}} />
+        ),
+      );
+      const toggle = page.getByRole("switch", { name: "Goal mode" });
+      const rounds = page.getByRole("spinbutton", { name: "Round limit" });
+      const send = page.getByRole("button", { name: "Start collaboration" });
+      await expect.element(toggle).not.toBeChecked();
+      await page
+        .getByRole("textbox", { name: "Goal", exact: true })
+        .fill("Implement the requirements");
+      if (entry === "chat")
+        await page.getByRole("button", { name: "Collaboration settings" }).click();
+      await rounds.fill("0");
+      if (entry === "chat") await userEvent.keyboard("{Escape}");
+      await expect.element(send).toBeDisabled();
+      await toggle.click();
+      await expect.element(send).toBeEnabled();
+      if (entry === "chat")
+        await page.getByRole("button", { name: "Collaboration settings" }).click();
+      await expect.element(rounds).not.toBeInTheDocument();
+      if (entry === "chat") await userEvent.keyboard("{Escape}");
+      await send.click();
+      await expect.poll(() => started.mock.calls).toEqual([["run-42"]]);
+      const input = state.start.mock.calls[0]?.[1].input;
+      expect(input).toMatchObject({
+        goalMode: true,
+        goal: "Implement the requirements",
+        planner: { instanceId, model: "builder" },
+        worker: { instanceId, model: "builder" },
+        testPreset: "auto",
+      });
+      expect(input).not.toHaveProperty("maxRounds");
+    },
+  );
   it("keeps plain Enter as a newline when the user sends with Ctrl or Command and Enter", async () => {
     reset();
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sendShortcut: "mod-enter" });
@@ -655,6 +700,21 @@ describe("New chat collaboration", () => {
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
     await expect.poll(() => started.mock.calls).toEqual([["run-42"]]);
     expect(state.start).toHaveBeenCalledOnce();
+    expect(state.start.mock.calls[0]?.[1].input).toMatchObject({ maxRounds: 6 });
+    expect(state.start.mock.calls[0]?.[1].input).not.toHaveProperty("goalMode");
+  });
+  it("shows the goal mode switch and its stop guidance in Chinese", async () => {
+    reset();
+    using _restoreLocale = { [Symbol.dispose]: () => initializeI18n(() => {}) };
+    initializeI18n(() => {});
+    const translations = await getTranslationsSnapshot("zh");
+    await using screen = await render(
+      <GTProvider locale="zh" translations={translations}>
+        <Draft initialProjectId="project" />
+      </GTProvider>,
+    );
+    await screen.getByRole("switch", { name: "目标模式" }).click();
+    await expect.element(screen.getByText(/你可以随时停止协作/)).toBeVisible();
   });
   it("requires an explicit project and never falls back to the root for an unregistered checkout", async () => {
     reset();

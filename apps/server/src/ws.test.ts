@@ -3212,9 +3212,9 @@ it.effect("starting Weave requires both test execution and agent operation permi
         options: [{ id: "reasoning_effort", value: "low" }],
       },
       testPreset: "node-test" as const,
-      maxRounds: 3,
     };
-    const input = { ...payload, idempotencyKey: "submission-1" };
+    const fixed = { ...payload, maxRounds: 3 };
+    const input = { ...fixed, idempotencyKey: "submission-1" };
     for (const scope of [AuthTerminalOperateScope, AuthOrchestrationOperateScope]) {
       const denied = yield* makeWorkflowClient([scope], calls);
       const error = yield* denied[WS_METHODS.workflowsStartWeave](input).pipe(Effect.flip);
@@ -3225,11 +3225,21 @@ it.effect("starting Weave requires both test execution and agent operation permi
       calls,
     );
     assert.deepEqual(yield* client[WS_METHODS.workflowsStartWeave](input), { runId: "weave-1" });
+    const goal = { ...payload, goalMode: true };
+    assert.deepEqual(
+      yield* client[WS_METHODS.workflowsStartWeave]({ ...goal, idempotencyKey: "submission-2" }),
+      { runId: "weave-1" },
+    );
     assert.deepEqual(calls, [
       {
         name: "weave-collaboration",
-        payload,
+        payload: fixed,
         options: { idempotencyKey: "submission-1", version: 1 },
+      },
+      {
+        name: "weave-collaboration",
+        payload: goal,
+        options: { idempotencyKey: "submission-2", version: 1 },
       },
     ]);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
