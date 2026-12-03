@@ -4,6 +4,7 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.12',
     [string]$OutputDirectory,
     [string]$CacheDirectory = (Join-Path $env:LOCALAPPDATA 'WeaveStudio/packaging-cache'),
+    [string]$WorkDirectory,
     [string]$MinGitArchive
 )
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,7 @@ $csc = Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $manifest = Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
 $nodeVersion = '26.13.1'
 if ($manifest.engines.node -ne $nodeVersion) { throw 'Update the pinned Windows Node archive and checksum for this source revision.' }
-$work = Join-Path $root ('build/weave-windows-' + [guid]::NewGuid().ToString('N'))
+$work = if ($WorkDirectory) { [IO.Path]::GetFullPath($WorkDirectory) } else { Join-Path ([IO.Path]::GetTempPath()) ('lemon-windows-' + [guid]::NewGuid().ToString('N')) }
 $payload = Join-Path $work 'payload'
 $server = Join-Path $payload 'server'
 $dist = Join-Path $server 'dist'
