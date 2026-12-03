@@ -737,6 +737,24 @@ export const AntigravityDriver: ProviderDriver<
                   }),
               ),
             ),
+      resolveAcpxHarness: (cwd) =>
+        prepareSpawn(cwd, processEnvironment).pipe(
+          Effect.map(({ spawn }) => ({
+            agent: "antigravity",
+            command: { file: spawn.command, args: spawn.args },
+            env: spawn.env ?? processEnvironment,
+          })),
+          Effect.mapError(
+            (cause) =>
+              new ProviderDriverError({
+                driver: DRIVER,
+                instanceId,
+                detail: isProviderSetupError(cause)
+                  ? cause.detail
+                  : "无法准备 Antigravity 的 ACP 运行环境。",
+              }),
+          ),
+        ),
       orchestrationAdapter,
       textGeneration,
       auth: authFlow.controller,

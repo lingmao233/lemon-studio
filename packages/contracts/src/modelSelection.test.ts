@@ -8,6 +8,16 @@ import { ProviderInstanceId } from "./providerInstance.ts";
 const decodeModelSelection = Schema.decodeUnknownEffect(ModelSelection);
 const encodeModelSelection = Schema.encodeUnknownEffect(ModelSelection);
 
+it.effect("retains the acpx backend when a workflow thread is stored and reopened", () =>
+  Effect.gen(function* () {
+    const selection = { instanceId: "codex", model: "chosen", agentBackend: "acpx" };
+    assert.deepStrictEqual(
+      yield* encodeModelSelection(yield* decodeModelSelection(selection)),
+      selection,
+    );
+  }),
+);
+
 it.effect("ModelSelection migrates legacy `provider` field to `instanceId`", () =>
   Effect.gen(function* () {
     const parsed = yield* decodeModelSelection({

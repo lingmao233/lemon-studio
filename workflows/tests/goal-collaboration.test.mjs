@@ -49,6 +49,7 @@ NodeTest.test(
     let round = 0;
     async function answer(name, request) {
       if (name === "plan") {
+        NodeAssert.equal(request.model.agentBackend, "acpx");
         return {
           thread: planner,
           value: {
@@ -64,6 +65,7 @@ NodeTest.test(
         return { thread: planner, value: { criteria: [baseRequirement] } };
       }
       if (name.startsWith("worker-")) {
+        if (round === 0) NodeAssert.equal(request.model.agentBackend, "acpx");
         round += 1;
         NodeAssert.ok(round <= 21, "the workflow should finish after both commands are documented");
         if (round > 1) NodeAssert.equal(request.thread, worker);
@@ -173,6 +175,7 @@ NodeTest.test(
           worker: { instanceId: "worker", model: "worker" },
           testPreset: "none",
           goalMode: true,
+          agentBackend: "acpx",
         },
         { id: "goal-loop-regression" },
       ),

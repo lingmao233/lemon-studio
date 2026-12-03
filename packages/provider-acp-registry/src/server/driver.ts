@@ -32,6 +32,7 @@ import { makeAcpRegistryTextGeneration } from "./textGeneration.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import { acpRegistryInstanceEnvironment } from "./gatewayEnvironment.ts";
+import { isDshCommand } from "./windowsDsh.ts";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
@@ -1251,6 +1252,24 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
           ),
         )
         .pipe(Effect.andThen(hasRegistryAgent ? catalog.invalidateIndex() : Effect.void)),
+      ...(effectiveConfig.source === "local" && isDshCommand(effectiveConfig.commandPath)
+        ? { acpxProcessSandbox: "dsh" as const }
+        : {}),
+      resolveAcpxHarness: (cwd) =>
+        catalog.resolve(effectiveConfig, cwd, processEnvironment).pipe(
+          Effect.map(({ spawn }) => ({
+            agent:
+              effectiveConfig.source === "local" && isDshCommand(effectiveConfig.commandPath)
+                ? "deepseek-harness"
+                : "acp-registry",
+            command: { file: spawn.command, args: spawn.args },
+            env: spawn.env ?? processEnvironment,
+          })),
+          Effect.mapError(
+            (cause) =>
+              new ProviderDriverError({ driver: DRIVER_KIND, instanceId, detail: cause.detail }),
+          ),
+        ),
       orchestrationAdapter,
       textGeneration: yield* makeAcpRegistryTextGeneration({
         instanceId,

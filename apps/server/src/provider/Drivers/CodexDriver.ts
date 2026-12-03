@@ -34,6 +34,7 @@ import {
   withCodexAppServerClient,
 } from "../CodexProvider.ts";
 import { resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
+import { prepareCodexAcpx } from "../AcpxHarness.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 import { applyCodexModelCatalog } from "../codexModelCatalog.ts";
@@ -438,6 +439,11 @@ export const CodexDriver: ProviderDriver<
       snapshot,
       snapshotForCwd,
       consumeResetCredit,
+      resolveAcpxHarness: (_cwd, selection) =>
+        prepareCodexAcpx(instanceId, effectiveConfig, processEnv, selection).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, pathService),
+        ),
       orchestrationAdapter,
       textGeneration,
     } satisfies ProviderInstance;

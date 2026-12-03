@@ -8,13 +8,21 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.11 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.11/Weave-Studio-0.1.11-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.11)
+1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.12 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.12/Weave-Studio-0.1.12-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.12)
 2. 从开始菜单打开 **Weave Studio**，或双击安装目录下的 `WeaveStudio.exe`。协作画布会在自己的桌面窗口中打开，首次默认使用简体中文。安装包内含 Node.js、npm 和 Git。桌面窗口使用 Microsoft WebView2，缺少该组件的电脑首次启动时需要联网安装。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。打开该项目的新会话，在输入框填写目标，分别选择 **决策模型** 和 **执行模型**，发送后即可在画布查看进度。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
 关闭窗口后，协作任务会继续运行。再次双击 Weave Studio 或从通知区域选择 **打开协作画布** 即可返回。等当前任务结束后，选择 **退出 Weave Studio** 即可关闭本地服务。项目、运行记录和提供方设置沿用原有数据目录 `%LOCALAPPDATA%\WeaveStudio\data`。安装程序按当前 Windows 用户安装。
 
 如果旧版安装器在写入 `LICENSE.txt` 时弹出“中止 / 重试 / 忽略”，请选择 **中止**。首次安装可在“选择安装位置”页使用当前账户可写的新空目录。默认位置是 `%LOCALAPPDATA%\Programs\Weave Studio`。覆盖升级请先从通知区域退出 Weave Studio，关闭占用旧安装文件的程序，再重新运行安装包。
+
+## 选择协作运行后端
+
+新建协作默认用 **acpx** 运行决策和执行模型。两个角色各自保留会话，返工会回到原来的执行会话。在新会话点输入框旁的协作设置按钮，或在「工作流 → 新建协作」里找到 **运行后端**，可以改选 **T3 Code**。已启动的协作沿用启动时的后端。画布中打开规划或执行节点，可以看到该会话的后端和模型。
+
+acpx 复用已配置的 Codex、Claude Code、Antigravity 或 ACP Registry 实例（包括 DeepSeek Harness）。模型、第三方网关和思考强度仍在两个角色各自的选择器中设置。Windows 安装包包含 acpx 以及 Codex 和 Claude 的 ACP 适配器。账号登录、DSH 模型配置、Antigravity 运行环境由对应的提供方管理。测试和目标验收仍由 Weave 工作流执行。
+
+使用源码开发时，在仓库根目录运行 `npm ci --prefix packaging/acpx --ignore-scripts` 安装锁定的 acpx 运行时。Windows 源码启动器会自动完成这一步。
 
 ## 使用自己的网关和模型
 

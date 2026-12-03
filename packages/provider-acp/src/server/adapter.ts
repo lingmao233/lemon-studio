@@ -260,6 +260,10 @@ const ACP_PROMPT_ACTIVITY_UPDATES: ReadonlySet<string> = new Set([
 
 export interface AcpAdapterV2RuntimeInput {
   readonly cwd: string;
+  readonly acpxThread?: Pick<
+    ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+    "threadId" | "modelSelection"
+  >;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
   readonly extraRoots?: ReadonlyArray<string>;
   readonly mcpServers: ReadonlyArray<EffectAcpSchema.McpServer>;
@@ -549,6 +553,7 @@ export interface AcpAdapterV2Flavor {
    */
   readonly ownedModelOptionIds?: ReadonlyArray<string>;
   readonly lockSessionModeToPolicy?: true;
+  readonly nativePlanMode?: boolean;
   readonly sessionModeForPolicy?: (
     policy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
   ) => string | undefined;
@@ -3356,6 +3361,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         ): AcpAdapterV2RuntimeInput => {
           return {
             cwd: input.runtimePolicy.cwd ?? process.cwd(),
+            ...(input.modelSelection.agentBackend === "acpx"
+              ? { acpxThread: { threadId: input.threadId, modelSelection: input.modelSelection } }
+              : {}),
             runtimePolicy: input.runtimePolicy,
             ...(input.runtimePolicy.workspace === undefined
               ? {}
@@ -9238,7 +9246,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               option.type === "select" &&
               (option.category === "mode" || option.category === "collaboration_mode"),
           );
-          if (runtimePolicy.interactionMode === "plan") {
+          if (runtimePolicy.interactionMode === "plan" && flavor.nativePlanMode !== false) {
             if (!nativeBuildConfigurationBySessionId.has(startResult.sessionId)) {
               nativeBuildConfigurationBySessionId.set(startResult.sessionId, {
                 ...(effectiveModeState === undefined

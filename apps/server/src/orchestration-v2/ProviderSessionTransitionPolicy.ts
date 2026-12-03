@@ -46,7 +46,11 @@ export function decideProviderSessionTransition(input: {
   const continuationCompatible =
     current.continuationIdentity.driverKind === target.continuationIdentity.driverKind &&
     current.continuationIdentity.continuationKey === target.continuationIdentity.continuationKey;
-  if (!continuationCompatible || current.driver !== target.driver) {
+  if (
+    !continuationCompatible ||
+    current.driver !== target.driver ||
+    current.modelSelection.agentBackend !== target.modelSelection.agentBackend
+  ) {
     return { type: "create_with_handoff" };
   }
 

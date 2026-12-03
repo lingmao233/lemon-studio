@@ -24,6 +24,26 @@ it("reuses compatible sessions and treats interaction mode as turn-scoped", () =
   );
 });
 
+it("creates a handoff when switching between a native and an acpx session", () => {
+  const acpx = {
+    ...base,
+    modelSelection: { ...base.modelSelection, agentBackend: "acpx" as const },
+  };
+  for (const [current, target] of [
+    [base, acpx],
+    [acpx, base],
+  ] as const) {
+    assert.deepEqual(
+      decideProviderSessionTransition({
+        current,
+        target: { ...target, available: true },
+        selectionTransition: { type: "apply_on_next_turn" },
+      }),
+      { type: "create_with_handoff" },
+    );
+  }
+});
+
 it("uses the adapter's selection transition classification", () => {
   assert.deepEqual(
     decideProviderSessionTransition({

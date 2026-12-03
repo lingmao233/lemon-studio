@@ -1,7 +1,7 @@
 # Build on x64 Windows with the repository's pinned Node, pnpm and workspace dependencies.
 [CmdletBinding()]
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.11',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.1.12',
     [string]$OutputDirectory,
     [string]$CacheDirectory = (Join-Path $env:LOCALAPPDATA 'WeaveStudio/packaging-cache'),
     [string]$MinGitArchive
@@ -73,6 +73,15 @@ try {
     $nodeZip = Get-Asset "https://nodejs.org/dist/v$nodeVersion/node-v$nodeVersion-win-x64.zip" 'e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7'
     & $tar -xf $nodeZip --strip-components 1 -C $runtime
     Require-Exit 'Extracting official Node runtime'
+    # The bridge starts pinned local entries on the installed machine, without npx.
+    $acpx = Join-Path $server 'acpx'
+    [void][IO.Directory]::CreateDirectory($acpx)
+    foreach ($file in @('package.json', 'package-lock.json', 'agent.mjs', 'runtime.mjs')) {
+        Copy-Item -LiteralPath (Join-Path $root "packaging/acpx/$file") -Destination $acpx
+    }
+    $bundledNode = Join-Path $runtime 'node.exe'
+    $bundledNpm = Join-Path $runtime 'node_modules/npm/bin/npm-cli.js'
+    & (Join-Path $PSScriptRoot 'Install-WeaveAcpx.ps1') -Directory $acpx -Node $bundledNode -NpmCli $bundledNpm
     # Use the same upstream native libraries as the release our server was forked from.
     # The installed server and client code above always come from this checkout.
     $upstream = 't3-0.1.13-win32-x64'

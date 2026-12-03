@@ -207,9 +207,11 @@ export function WeaveRoleModelPicker({
               data-art={currentArt}
               data-rarity={currentArtMeta.rarity}
               disabled={picker.disabled}
-              aria-label={picker.triggerAriaLabel}
+              aria-label={gt("{label}. Show details", {
+                label: picker.triggerAriaLabel ?? gt("Providers"),
+              })}
               onClick={() => {
-                setOpenToCurrentCard(false);
+                setOpenToCurrentCard(true);
                 setOpen(true);
               }}
             />

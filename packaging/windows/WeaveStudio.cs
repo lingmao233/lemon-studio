@@ -133,6 +133,13 @@ internal static class WeaveStudio {
         };
         start.EnvironmentVariables["PATH"] = runtime + ";" + start.EnvironmentVariables["PATH"] + ";" + Path.Combine(install, "git", "cmd");
         start.EnvironmentVariables["T3CODE_WORKFLOWS"] = Path.Combine(install, "workflows");
+        string acpx = Path.Combine(install, "server", "acpx");
+        string modules = Path.Combine(acpx, "node_modules");
+        start.EnvironmentVariables["WEAVE_ACPX_AGENT"] = Path.Combine(acpx, "agent.mjs");
+        start.EnvironmentVariables["WEAVE_ACPX_CLI"] = Path.Combine(modules, "acpx", "dist", "cli.js");
+        start.EnvironmentVariables["WEAVE_ACPX_RUNTIME"] = Path.Combine(modules, "acpx", "dist", "runtime.js");
+        start.EnvironmentVariables["WEAVE_CODEX_ACP_CLI"] = Path.Combine(modules, "@agentclientprotocol", "codex-acp", "dist", "index.js");
+        start.EnvironmentVariables["WEAVE_CLAUDE_ACP_CLI"] = Path.Combine(modules, "@agentclientprotocol", "claude-agent-acp", "dist", "index.js");
         // A launcher has no user-selected project. In particular, never register the data directory.
         start.EnvironmentVariables["T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD"] = "false";
         start.EnvironmentVariables["T3CODE_HOME"] = data;

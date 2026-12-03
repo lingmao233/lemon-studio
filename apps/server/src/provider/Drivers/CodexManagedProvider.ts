@@ -16,6 +16,7 @@ import { chatGptModels } from "../CodexChatGptModels.ts";
 import { makeCodexManagedRuntime } from "../CodexManagedRuntime.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { createCodexAdapterV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { prepareCodexAcpx } from "../AcpxHarness.ts";
 import {
   checkCodexProviderStatus,
   makePendingCodexProvider,
@@ -300,6 +301,17 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     accentColor,
     enabled,
     snapshot,
+    resolveAcpxHarness: (_cwd, selection) =>
+      runtime.resolve.pipe(
+        Effect.mapError(
+          (cause) => new ProviderDriverError({ driver: DRIVER, instanceId, detail: cause.detail }),
+        ),
+        Effect.flatMap((effective) =>
+          prepareCodexAcpx(instanceId, effective.config, effective.environment, selection),
+        ),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      ),
     orchestrationAdapter,
     textGeneration,
     auth: runtime.auth.controller,

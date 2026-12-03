@@ -1,5 +1,6 @@
 // Context tags are runtime singletons; drivers need multiple instances.
 import type {
+  ModelSelection,
   ProviderConsumeResetCreditOutcome,
   AcpRegistryListSessionsResult,
   AcpRegistryListProvidersResult,
@@ -48,6 +49,13 @@ export interface ProviderInstance {
   readonly displayName: string | undefined;
   readonly accentColor?: string | undefined;
   readonly enabled: boolean;
+  /** DSH binds its filesystem sandbox to the process at launch. */
+  readonly acpxProcessSandbox?: "dsh";
+  /** Acquires the same account, executable and profile used by this instance's native adapter. */
+  readonly resolveAcpxHarness?: (
+    cwd: string,
+    selection: ModelSelection,
+  ) => Effect.Effect<ProviderAcpxHarness, ProviderDriverError, Scope.Scope>;
   readonly snapshot: ManagedServerProvider;
   readonly snapshotForCwd?: (
     cwd: string,
@@ -97,6 +105,13 @@ export interface ProviderInstance {
       readonly providerId: string;
     }) => Effect.Effect<void, AcpRegistryOperationError>;
   };
+}
+
+interface ProviderAcpxHarness {
+  readonly agent: string;
+  readonly command: { readonly file: string; readonly args: ReadonlyArray<string> };
+  readonly env: NodeJS.ProcessEnv;
+  readonly model?: string;
 }
 
 export interface ProviderContinuationIdentity {

@@ -3,8 +3,10 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 // Refuse to overwrite an existing checkout, including one from a previous run.
-const [directory, planner = "gpt-6.2-sol", worker = "gpt-6-luna"] = process.argv.slice(2);
-if (!directory) throw new Error("Usage: node seed.mjs <new-fixture-directory> [planner] [worker]");
+const [directory, planner = "gpt-6.2-sol", worker = "gpt-6-luna", agentBackend = "acpx"] =
+  process.argv.slice(2);
+if (!directory || !["acpx", "native"].includes(agentBackend))
+  throw new Error("Usage: node seed.mjs <new-fixture-directory> [planner] [worker] [acpx|native]");
 const project = NodePath.resolve(directory);
 NodeFS.mkdirSync(project);
 NodeFS.writeFileSync(
@@ -57,6 +59,7 @@ const goal = [
 ].join("\n");
 const payload = {
   project,
+  agentBackend,
   goal,
   planner: { instanceId: "codex", model: planner },
   worker: { instanceId: "codex", model: worker },

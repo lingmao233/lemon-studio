@@ -50,6 +50,7 @@ try {
         Confirm-Exit 'Building the collaboration canvas'
         [IO.File]::WriteAllText($stamp, $revision)
     }
+    & (Join-Path $repo 'packaging/windows/Install-WeaveAcpx.ps1') -Directory (Join-Path $repo 'packaging/acpx') -Node $node -ReuseInstall
     $env:T3CODE_HOME = $data
     $env:T3CODE_WORKFLOWS = Join-Path $repo 'workflows'
     $userDataDir = Join-Path $data 'userdata'

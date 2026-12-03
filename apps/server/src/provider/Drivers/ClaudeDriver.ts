@@ -27,6 +27,9 @@ import {
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { claudeUsageReader } from "./claudeUsage.ts";
+import { bundledAcpxAdapter } from "../AcpxHarness.ts";
+import { resolveClaudeSdkExecutablePath } from "./ClaudeExecutable.ts";
+import { resolveCommandPath } from "@t3tools/shared/shell";
 import { makeClaudeScopedLimitNames } from "../claudeUsageLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
@@ -40,6 +43,7 @@ import {
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 import {
+  resolveClaudeCatalogApiModelId,
   resolveClaudeModelCatalog,
   scopeClaudeUpgradeMessageToChannel,
 } from "../ClaudeModelCatalog.ts";
@@ -467,6 +471,43 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
         ),
+      resolveAcpxHarness: Effect.fn("ClaudeDriver.resolveAcpxHarness")(
+        function* (cwd, selection) {
+          if (config.launchArgs.trim())
+            return yield* new ProviderDriverError({
+              driver: DRIVER_KIND,
+              instanceId,
+              detail:
+                "此 Claude 实例设置了额外 CLI 启动参数。acpx 无法传递这些参数，请使用原生后端，或把相应配置保存到 Claude 设置中。",
+            });
+          const command = yield* bundledAcpxAdapter("claude", instanceId, DRIVER_KIND);
+          const requested =
+            effectiveConfig.binaryPath === "claude"
+              ? processEnv.CLAUDE_CODE_EXECUTABLE || "claude"
+              : effectiveConfig.binaryPath;
+          const binary = yield* resolveClaudeSdkExecutablePath(requested, processEnv);
+          const executable = yield* resolveCommandPath(binary, { env: processEnv });
+          if (!executable && requested !== "claude")
+            return yield* new ProviderDriverError({
+              driver: DRIVER_KIND,
+              instanceId,
+              detail: "找不到这个实例指定的 Claude Code 可执行文件。",
+            });
+          const catalog = yield* modelRoutes.route(yield* modelCatalog, cwd);
+          return {
+            agent: "claude",
+            command,
+            model: resolveClaudeCatalogApiModelId(catalog, selection),
+            env: {
+              ...processEnv,
+              ...(effectiveConfig.homePath ? { CLAUDE_CONFIG_DIR: configDir } : {}),
+              ...(executable ? { CLAUDE_CODE_EXECUTABLE: executable } : {}),
+            },
+          };
+        },
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      ),
       orchestrationAdapter,
       textGeneration,
       consumeResetCredit,

@@ -10,6 +10,7 @@ const ModelSelectionWire = Schema.Struct({
   instanceId: ProviderInstanceId,
   model: TrimmedNonEmptyString,
   options: Schema.optionalKey(ProviderOptionSelections),
+  agentBackend: Schema.optionalKey(Schema.Literal("acpx")),
 });
 
 const ModelSelectionSource = Schema.Struct({
@@ -17,6 +18,7 @@ const ModelSelectionSource = Schema.Struct({
   instanceId: Schema.optional(Schema.Unknown),
   model: Schema.Unknown,
   options: Schema.optional(Schema.Unknown),
+  agentBackend: Schema.optional(Schema.Unknown),
 });
 
 export const ModelSelection = ModelSelectionSource.pipe(
@@ -35,6 +37,7 @@ export const ModelSelection = ModelSelectionSource.pipe(
           model: raw.model,
         };
         if (raw.options !== undefined && raw.options !== null) base.options = raw.options;
+        if (raw.agentBackend !== undefined) base.agentBackend = raw.agentBackend;
         return Effect.succeed(base as typeof ModelSelectionWire.Encoded);
       },
       encode: (value) => {
@@ -43,6 +46,7 @@ export const ModelSelection = ModelSelectionSource.pipe(
           model: value.model,
         };
         if (value.options !== undefined) base.options = value.options;
+        if (value.agentBackend !== undefined) base.agentBackend = value.agentBackend;
         return Effect.succeed(base as typeof ModelSelectionSource.Encoded);
       },
     }),

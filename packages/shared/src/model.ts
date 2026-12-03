@@ -103,7 +103,11 @@ function canonicalModelSelectionOptions(
 }
 
 export function modelSelectionsEqual(left: ModelSelection, right: ModelSelection): boolean {
-  if (left.instanceId !== right.instanceId || left.model !== right.model) {
+  if (
+    left.instanceId !== right.instanceId ||
+    left.model !== right.model ||
+    left.agentBackend !== right.agentBackend
+  ) {
     return false;
   }
   const leftOptions = canonicalModelSelectionOptions(left);

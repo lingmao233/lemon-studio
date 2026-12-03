@@ -16,6 +16,8 @@ import type {
   ProviderUsageReaderEnv,
 } from "@t3tools/provider-core/server/driver";
 import { KiroDriver, type KiroDriverEnv } from "@t3tools/provider-kiro/server";
+import * as Effect from "effect/Effect";
+import { withWeaveAcpx } from "./WeaveAcpxAdapter.ts";
 
 export type BuiltInDriversEnv =
   | AcpRegistryDriverEnv
@@ -30,7 +32,7 @@ export type BuiltInDriversEnv =
   | PiDriverEnv
   | MuseDriverEnv;
 
-export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv>> = [
+const drivers: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv>> = [
   CodexDriver,
   ClaudeDriver,
   CursorDriver,
@@ -43,6 +45,13 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   MuseDriver,
   AcpRegistryDriver,
 ];
+
+export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv>> = drivers.map(
+  (driver) => ({
+    ...driver,
+    create: (input) => driver.create(input).pipe(Effect.flatMap(withWeaveAcpx)),
+  }),
+);
 
 export type BuiltInUsageReadersEnv =
   | ProviderUsageReaderEnv<typeof ClaudeDriver>

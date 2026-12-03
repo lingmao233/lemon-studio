@@ -3213,7 +3213,7 @@ it.effect("starting Weave requires both test execution and agent operation permi
       },
       testPreset: "node-test" as const,
     };
-    const fixed = { ...payload, maxRounds: 3 };
+    const fixed = { ...payload, agentBackend: "acpx" as const, maxRounds: 3 };
     const input = { ...fixed, idempotencyKey: "submission-1" };
     for (const scope of [AuthTerminalOperateScope, AuthOrchestrationOperateScope]) {
       const denied = yield* makeWorkflowClient([scope], calls);

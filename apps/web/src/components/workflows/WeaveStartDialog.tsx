@@ -119,6 +119,7 @@ function WeaveStartForm(
   const [test, setTest] = useState<TestPreset>("auto");
   const [rounds, setRounds] = useState("6");
   const [goalMode, setGoalMode] = useState(false);
+  const [agentBackend, setAgentBackend] = useState<"acpx" | "native">("acpx");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -174,6 +175,12 @@ function WeaveStartForm(
   const workRole = resolveWeaveRoleModel(workChoice ?? fallback, entries, workChoice?.options);
   const planner = planRole.selection;
   const worker = workRole.selection;
+  const unsupportedBackend =
+    agentBackend === "acpx" &&
+    [planRole.entry, workRole.entry].some(
+      (entry) =>
+        entry && !["codex", "claudeAgent", "antigravity", "acpRegistry"].includes(entry.driverKind),
+    );
   const planArt = planRole.entry
     ? roleCardArt(planRole.entry, settings.providerInstances[planRole.entry.instanceId]?.config)
     : "claude";
@@ -206,6 +213,7 @@ function WeaveStartForm(
     allowed &&
     settings.workflowsEnabled &&
     !blocked &&
+    !unsupportedBackend &&
     goal.trim() !== "" &&
     goal.trim().length <= 32_768 &&
     project &&
@@ -221,6 +229,7 @@ function WeaveStartForm(
     const payload = {
       project: project.workspaceRoot,
       goal: goal.trim(),
+      agentBackend,
       planner,
       worker,
       testPreset: test,
@@ -400,8 +409,36 @@ function WeaveStartForm(
       )}
     </div>
   );
+  const backendField = (
+    <div className="space-y-1.5">
+      <Label htmlFor={id + "-backend"}>{gt("Agent backend")}</Label>
+      <Select
+        value={agentBackend}
+        onValueChange={(value) => {
+          if (value === "acpx" || value === "native") setAgentBackend(value);
+        }}
+      >
+        <SelectTrigger id={id + "-backend"} disabled={busy}>
+          <SelectValue>{agentBackend === "acpx" ? "acpx" : "T3 Code"}</SelectValue>
+        </SelectTrigger>
+        <SelectPopup>
+          <SelectItem value="acpx" label="acpx">
+            acpx
+          </SelectItem>
+          <SelectItem value="native" label="T3 Code">
+            T3 Code
+          </SelectItem>
+        </SelectPopup>
+      </Select>
+    </div>
+  );
   const status = (
     <>
+      {unsupportedBackend && (
+        <p role="alert" className="text-sm text-destructive">
+          {gt("For this provider, choose T3 Code in collaboration settings.")}
+        </p>
+      )}
       {!settings.workflowsEnabled && (
         <p role="alert" className="text-sm text-muted-foreground">
           {gt("Workflows are off")} ·{" "}
@@ -500,6 +537,7 @@ function WeaveStartForm(
               >
                 <div className="space-y-3">
                   {(project || locked) && projectField}
+                  {backendField}
                   {verificationFields}
                 </div>
               </PopoverPopup>
@@ -601,6 +639,7 @@ function WeaveStartForm(
             {goalInput}
           </div>
           {roleFields}
+          {backendField}
           <div className="space-y-1.5">
             {goalModeToggle}
             {goalModeHelp}

@@ -24,6 +24,7 @@ export class WorkflowAgentError extends Schema.TaggedError<WorkflowAgentError>()
 export interface AgentModel {
   readonly instanceId: string;
   readonly model: string;
+  readonly agentBackend?: "acpx";
   /** The model's own options, such as reasoning effort, as `{ id, value }` pairs. */
   readonly options?: ModelSelection["options"];
 }

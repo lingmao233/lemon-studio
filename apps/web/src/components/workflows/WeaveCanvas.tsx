@@ -372,7 +372,11 @@ function Inspector({
       </header>
       {shell ? (
         <p className="font-mono text-xs text-muted-foreground">
-          {shell.modelSelection.instanceId} · {shell.modelSelection.model}
+          {[
+            shell.modelSelection.agentBackend ?? "T3 Code",
+            shell.modelSelection.instanceId,
+            shell.modelSelection.model,
+          ].join(" · ")}
         </p>
       ) : null}
       {plain(gt("Summary"), fields.summary)}

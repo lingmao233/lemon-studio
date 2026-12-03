@@ -17,6 +17,7 @@ import "~/index.css";
 import { render } from "../../../test/render";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { initializeI18n } from "../../i18n/initializeI18n";
+import { TEST_PRESETS } from "./weaveCanvas.logic";
 import WeaveStartDialog, { WeaveChatComposer } from "./WeaveStartDialog";
 
 const environmentId = EnvironmentId.make("local");
@@ -247,9 +248,10 @@ async function openProviderCard(name: string) {
   const center = cards.findIndex((item) => item.dataset.fanCentered === "true");
   const direction = Math.sign(target - center);
   for (let i = center; i !== target; i += direction) {
-    await page
+    await rail
       .getByRole("button", {
-        name: direction > 0 ? "Next provider card" : "Previous provider card",
+        name: direction > 0 ? "Next provider" : "Previous provider",
+        exact: true,
       })
       .click();
     await expect
@@ -312,13 +314,14 @@ describe("New chat collaboration", () => {
           clickCount: 1,
         });
       await mouse("mousePressed", 0);
-      const distance = width < 500 ? 88 : 140;
+      const distance = Math.min(
+        start.left + start.width / 2 - 8,
+        Math.max(start.width * 0.85, 140),
+      );
       for (const step of [0.15, 0.4, 0.7, 1]) await mouse("mouseMoved", -distance * step);
       await mouse("mouseReleased", -distance);
       await expect.element(rail).not.toHaveAttribute("data-fan-center", original);
       await expect.element(page.getByRole("option")).not.toBeInTheDocument();
-      await expect.element(plan).toHaveTextContent("Planning model A");
-      await expect.element(worker).toHaveTextContent("Builder default");
       const dsh = page.getByRole("button", { name: "DeepSeek Harness", exact: true });
       (dsh.element() as HTMLButtonElement).focus();
       await userEvent.keyboard("{ArrowRight}");
@@ -330,7 +333,6 @@ describe("New chat collaboration", () => {
         .not.toBeInTheDocument();
       await userEvent.keyboard("{Enter}");
       await expect.element(page.getByRole("option", { name: /DeepSeek Flash/ })).toBeVisible();
-      await expect.element(plan).toHaveTextContent("Planning model A");
       await userEvent.keyboard("{Escape}");
       await expect.element(plan).toHaveTextContent("Planning model A");
       await expect.element(worker).toHaveTextContent("Builder default");
@@ -393,7 +395,8 @@ describe("New chat collaboration", () => {
       exact: true,
     });
     await expect.element(pinned).toHaveAttribute("aria-pressed", "true");
-    expect(plan.element().textContent).toContain("Relay coder");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(plan.getByText("Relay coder", { exact: true })).toBeVisible();
   });
   it("routes the same model ID independently through two locked gateway cards", async () => {
     reset();
@@ -485,7 +488,7 @@ describe("New chat collaboration", () => {
     );
     const plan = screen.getByRole("group", { name: "Planning model", exact: true });
     const worker = screen.getByRole("group", { name: "Execution model", exact: true });
-    await plan.getByRole("button", { name: "Reasoning effort" }).click();
+    await plan.getByRole("button", { name: "Planning model. Show details", exact: true }).click();
     await page.getByRole("radio", { name: "High", exact: true }).click();
     await userEvent.keyboard("{Escape}");
     await expect
@@ -494,7 +497,7 @@ describe("New chat collaboration", () => {
     await expect
       .element(plan.getByRole("button", { name: "Reasoning effort" }))
       .toHaveTextContent("Reasoning effort · High");
-    await worker.getByRole("button", { name: "Execution model" }).click();
+    await worker.getByRole("button", { name: "Execution model", exact: true }).click();
     await openProviderCard("DeepSeek Harness");
     await page.getByRole("option", { name: /Relay coder/ }).click();
     await page.getByRole("radio", { name: "Deep", exact: true }).click();
@@ -527,7 +530,7 @@ describe("New chat collaboration", () => {
     await expect
       .element(plan.getByRole("button", { name: "Reasoning effort" }))
       .toHaveTextContent("Reasoning effort · Provider default");
-    await plan.getByRole("button", { name: "Planning model" }).click();
+    await plan.getByRole("button", { name: "Planning model", exact: true }).click();
     await page.getByRole("button", { name: "Codex", exact: true }).click();
     await page.getByRole("radio", { name: "High", exact: true }).click();
     await page.getByRole("button", { name: "Browse provider cards", exact: true }).click();
@@ -572,7 +575,7 @@ describe("New chat collaboration", () => {
     for (const label of ["Planning model", "Execution model"]) {
       await screen.getByRole("button", { name: label, exact: true }).click();
       if (label === "Planning model") {
-        await page.getByRole("button", { name: "Claude", exact: true }).click();
+        await openProviderCard("Claude");
       } else {
         await userEvent.fill(page.getByPlaceholder("Search models..."), "Team builder");
       }
@@ -612,13 +615,13 @@ describe("New chat collaboration", () => {
       .element(screen.getByRole("button", { name: "Planning model", exact: true }))
       .toHaveTextContent("Planning model A");
     await screen.getByRole("button", { name: "Execution model", exact: true }).click();
-    await page.getByRole("button", { name: /^Claude/ }).click();
+    await openProviderCard("Claude");
     await page.getByRole("option", { name: /Builder rapid/ }).click();
     await userEvent.keyboard("{Escape}");
     await screen.getByRole("button", { name: "Collaboration settings" }).click();
     await expect.element(page.getByText("/checkout", { exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Verification command" }).click();
-    await page.getByRole("option", { name: "npm test", exact: true }).click();
+    await page.getByRole("option", { name: TEST_PRESETS["npm-test"], exact: true }).click();
     await userEvent.fill(page.getByRole("spinbutton", { name: "Round limit" }), "2");
     await userEvent.keyboard("{Escape}");
     const goal = screen.getByRole("textbox", { name: "Goal" });
@@ -633,6 +636,7 @@ describe("New chat collaboration", () => {
       input: {
         project: "/checkout",
         goal: "Test a change",
+        agentBackend: "acpx",
         planner: prior,
         worker: { instanceId: workerInstanceId, model: "rapid" },
         testPreset: "npm-test",
@@ -662,6 +666,8 @@ describe("New chat collaboration", () => {
         .fill("Implement the requirements");
       if (entry === "chat")
         await page.getByRole("button", { name: "Collaboration settings" }).click();
+      await page.getByRole("combobox", { name: "Agent backend" }).click();
+      await page.getByRole("option", { name: "T3 Code", exact: true }).click();
       await rounds.fill("0");
       if (entry === "chat") await userEvent.keyboard("{Escape}");
       await expect.element(send).toBeDisabled();
@@ -676,6 +682,7 @@ describe("New chat collaboration", () => {
       const input = state.start.mock.calls[0]?.[1].input;
       expect(input).toMatchObject({
         goalMode: true,
+        agentBackend: "native",
         goal: "Implement the requirements",
         planner: { instanceId, model: "builder" },
         worker: { instanceId, model: "builder" },

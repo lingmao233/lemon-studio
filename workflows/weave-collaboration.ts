@@ -123,6 +123,7 @@ export default workflow(
       goal: Schema.String,
       planner: model,
       worker: model,
+      agentBackend: Schema.optional(Schema.Literals(["acpx", "native"])),
       testPreset: Schema.Literals(Object.keys(suites)),
       goalMode: Schema.optional(Schema.Boolean),
       maxRounds: Schema.optional(Schema.Number),
@@ -159,6 +160,8 @@ export default workflow(
       project: input.project,
       runtimeMode: input.runtimeMode ?? "auto-accept-edits",
     };
+    const route = (selection: typeof input.planner) =>
+      input.agentBackend === "acpx" ? { ...selection, agentBackend: "acpx" as const } : selection;
     const test = suites[input.testPreset].join(" ");
     const unchanged = (name: string, expected: string) =>
       step(
@@ -170,7 +173,7 @@ export default workflow(
       );
     const plan = yield* agent("plan", {
       ...location,
-      model: input.planner,
+      model: route(input.planner),
       title: "Weave · 规划与复核",
       interactionMode: "plan",
       returns: input.goalMode ? goalPlanSchema : planSchema,
@@ -250,7 +253,7 @@ export default workflow(
       const worker = yield* agent(`worker-${round}`, {
         ...(workerThread
           ? { thread: workerThread }
-          : { ...location, model: input.worker, title: "Weave · 执行" }),
+          : { ...location, model: route(input.worker), title: "Weave · 执行" }),
         returns: reportSchema,
         brief: [
           reportLanguage,

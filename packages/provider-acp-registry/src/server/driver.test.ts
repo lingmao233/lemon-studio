@@ -1053,6 +1053,62 @@ const driverLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
 );
 
 it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) => {
+  it.effect(
+    "starts acpx with the same DSH gateway account and desktop launch as the native adapter",
+    () =>
+      Effect.gen(function* () {
+        const config = decodeSettings({
+          source: "local",
+          commandPath: "dsh",
+          commandArgs: ["--profile", "acp"],
+          gateway: {
+            api: "openai-responses",
+            baseUrl: "https://gateway.example.test/v1",
+            models: [{ id: "custom-ds", reasoningLevels: ["high"] }],
+          },
+        });
+        const command = "C:/Program Files/DeepSeek Harness/resources/node.exe";
+        const args = ["C:/Program Files/DeepSeek Harness/resources/dsh.mjs", "--profile", "acp"];
+        const instance = yield* AcpRegistryDriver.create({
+          instanceId: identity.instanceId,
+          displayName: identity.displayName,
+          enabled: true,
+          environment: [
+            { name: "WEAVE_GATEWAY_API_KEY", value: "fixture-account-only", sensitive: true },
+          ],
+          config,
+        }).pipe(
+          Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
+            ...catalogWithInspection({ status: "unconfigured" }),
+            resolve: (settings, cwd, env) => {
+              expect(settings.gateway).toEqual(config.gateway);
+              if (cwd !== "C:/selected project")
+                return Effect.fail(
+                  new AcpRegistrySupport.AcpRegistryError({
+                    reason: "runner_unavailable",
+                    detail: "Fixture is available only in the selected project.",
+                  }),
+                );
+              expect(env?.DSH_HOME).toContain("gateway-harnesses");
+              expect(env?.WEAVE_GATEWAY_API_KEY).toBe("fixture-account-only");
+              return Effect.succeed({
+                distribution: "local",
+                spawn: { command, args, ...(env ? { env } : {}) },
+              });
+            },
+          }),
+        );
+        const result = yield* instance.resolveAcpxHarness!("C:/selected project", {
+          instanceId: identity.instanceId,
+          model: "custom-ds",
+        });
+        expect(result.command).toEqual({ file: command, args });
+        expect(instance.acpxProcessSandbox).toBe("dsh");
+        expect(result.agent).toBe("deepseek-harness");
+        expect(result.env.WEAVE_GATEWAY_API_KEY).toBe("fixture-account-only");
+        expect(result.command.args).not.toContain("fixture-account-only");
+      }),
+  );
   it.effect("creates without inspecting the agent, which may fetch the registry", () =>
     Effect.gen(function* () {
       const instance = yield* AcpRegistryDriver.create({

@@ -348,6 +348,7 @@ export const WeaveRunStartInput = Schema.Struct({
   planner: ModelSelection,
   worker: ModelSelection,
   testPreset: WeaveTestPreset,
+  agentBackend: Schema.optionalKey(Schema.Literals(["acpx", "native"])),
   goalMode: Schema.optionalKey(Schema.Boolean),
   maxRounds: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))),
   runtimeMode: Schema.optionalKey(RuntimeMode),

@@ -8,6 +8,8 @@
 
 ## 在已启动的 Weave Studio 上复现
 
+`seed.mjs` 默认生成使用 acpx 的输入。如需比较同一夹具在 T3 原生后端下的结果，在两个模型名后追加 `native` 并使用一个新的夹具目录。
+
 用仓库根目录的 `Start-Weave.ps1` 启动服务，在设置中接入已登录的 Codex 实例。在第二个 PowerShell 窗口进入同一仓库。下面的命令使用分支自带的 CLI 和实例 ID `codex`。如果启动时自定义了 `-Port` 或 `-DataDir`，请将这里的值改为实际配置。
 
 ```powershell
