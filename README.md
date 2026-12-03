@@ -1,4 +1,4 @@
-# Weave Studio · 协作画布
+# Lemon Studio · 协作画布
 
 为规划和执行分别选择模型，在一张画布上跟踪它们的交接。规划端拆分任务、决定依赖并复核结果。执行端在你选的 Git 工作目录里改代码、跑测试。每轮结束后，工作流独立运行测试，把退出码、输出和代码差异交回规划端。规划端可以验收、要求同一执行会话返工、调整方案或停止。
 
@@ -8,13 +8,13 @@
 
 ## Windows 中文安装包
 
-1. 用有仓库访问权限的 GitHub 账号登录，下载 [Weave Studio 0.1.12 安装程序（Windows x64）](https://github.com/lingmao233/weave-studio/releases/download/weave-v0.1.12/Weave-Studio-0.1.12-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/weave-studio/releases/tag/weave-v0.1.12)
-2. 从开始菜单打开 **Weave Studio**，或双击安装目录下的 `WeaveStudio.exe`。协作画布会在自己的桌面窗口中打开，首次默认使用简体中文。安装包内含 Node.js、npm 和 Git。桌面窗口使用 Microsoft WebView2，缺少该组件的电脑首次启动时需要联网安装。
+1. 下载 [Lemon Studio 0.1.12 安装程序（Windows x64）](https://github.com/lingmao233/lemon-studio/releases/download/weave-v0.1.12/Weave-Studio-0.1.12-windows-x64.exe) 并双击安装。[发布页和 SHA-256 校验值](https://github.com/lingmao233/lemon-studio/releases/tag/weave-v0.1.12)
+2. 从开始菜单打开 **Lemon Studio**，或双击安装目录下的 `WeaveStudio.exe`。协作画布会在自己的桌面窗口中打开，首次默认使用简体中文。安装包内含 Node.js、npm 和 Git。桌面窗口使用 Microsoft WebView2，缺少该组件的电脑首次启动时需要联网安装。
 3. 在 **设置 → 智能体提供方** 中配置打算使用的客户端，添加自己的 Git 项目。打开该项目的新会话，在输入框填写目标，分别选择 **决策模型** 和 **执行模型**，发送后即可在画布查看进度。模型账号在这台电脑上登录。项目使用的 Python、Go、.NET 等测试环境按项目需求安装。
 
-关闭窗口后，协作任务会继续运行。再次双击 Weave Studio 或从通知区域选择 **打开协作画布** 即可返回。等当前任务结束后，选择 **退出 Weave Studio** 即可关闭本地服务。项目、运行记录和提供方设置沿用原有数据目录 `%LOCALAPPDATA%\WeaveStudio\data`。安装程序按当前 Windows 用户安装。
+关闭窗口后，协作任务会继续运行。再次双击 Lemon Studio 或从通知区域选择 **打开协作画布** 即可返回。等当前任务结束后，选择 **退出 Lemon Studio** 即可关闭本地服务。项目、运行记录和提供方设置沿用原有数据目录 `%LOCALAPPDATA%\WeaveStudio\data`。安装程序按当前 Windows 用户安装。
 
-如果旧版安装器在写入 `LICENSE.txt` 时弹出“中止 / 重试 / 忽略”，请选择 **中止**。首次安装可在“选择安装位置”页使用当前账户可写的新空目录。默认位置是 `%LOCALAPPDATA%\Programs\Weave Studio`。覆盖升级请先从通知区域退出 Weave Studio，关闭占用旧安装文件的程序，再重新运行安装包。
+如果旧版安装器在写入 `LICENSE.txt` 时弹出“中止 / 重试 / 忽略”，请选择 **中止**。首次安装可在“选择安装位置”页使用当前账户可写的新空目录。默认位置是 `%LOCALAPPDATA%\Programs\Lemon Studio`。覆盖升级请先从通知区域退出 Lemon Studio，关闭占用旧安装文件的程序，再重新运行安装包。
 
 ## 选择协作运行后端
 
@@ -38,8 +38,8 @@ Weave 会为每个服务单独保存配置，通过 DeepSeek Harness 发送请�
 需要 Git、带 npm 的 Node.js 和至少一个已登录的编码客户端。首次构建会联网安装上游锁定的工具与依赖，请保留数 GB 可用空间。两个角色可以使用同一个 Codex，也可以分别选不同客户端。
 
 ```powershell
-git clone https://github.com/lingmao233/weave-studio.git
-cd weave-studio
+git clone https://github.com/lingmao233/lemon-studio.git
+cd lemon-studio
 powershell -ExecutionPolicy Bypass -File .\Start-Weave.ps1
 ```
 
