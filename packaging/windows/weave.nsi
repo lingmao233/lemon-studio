@@ -3,9 +3,9 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-Name "Weave Studio"
+Name "Lemon Studio"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Programs\Weave Studio"
+InstallDir "$LOCALAPPDATA\Programs\Lemon Studio"
 InstallDirRegKey HKCU "Software\Weave Studio" "InstallDir"
 RequestExecutionLevel user
 AllowSkipFiles off
@@ -15,16 +15,16 @@ ShowUninstDetails show
 Icon "${ICON}"
 UninstallIcon "${ICON}"
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=2052 "ProductName" "Weave Studio"
-VIAddVersionKey /LANG=2052 "FileDescription" "Weave Studio 简体中文安装程序"
+VIAddVersionKey /LANG=2052 "ProductName" "Lemon Studio"
+VIAddVersionKey /LANG=2052 "FileDescription" "Lemon Studio 简体中文安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=2052 "LegalCopyright" "Weave Studio contributors"
+VIAddVersionKey /LANG=2052 "LegalCopyright" "Lemon Studio contributors"
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\WeaveStudio.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "启动 Weave Studio 协作画布"
+!define MUI_FINISHPAGE_RUN_TEXT "启动 Lemon Studio 协作画布"
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckDestination
 !insertmacro MUI_PAGE_DIRECTORY
@@ -33,7 +33,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Weave Studio contributors"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
-BrandingText "Weave Studio"
+BrandingText "Lemon Studio"
 
 !define UNINSTALL_REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeaveStudio"
 Function .onInit
@@ -157,12 +157,12 @@ licenses:
     SetErrorLevel 0
     Return
 unwritable:
-    MessageBox MB_ICONSTOP "当前账户无法在此目录写入安装文件或创建、移除子目录：$\r$\n$INSTDIR$\r$\n请选择有写入权限的空目录，例如：$\r$\n$LOCALAPPDATA\Programs\Weave Studio" /SD IDOK
+    MessageBox MB_ICONSTOP "当前账户无法在此目录写入安装文件或创建、移除子目录：$\r$\n$INSTDIR$\r$\n请选择有写入权限的空目录，例如：$\r$\n$LOCALAPPDATA\Programs\Lemon Studio" /SD IDOK
     SetErrorLevel 2
     Abort
 FunctionEnd
 
-Section "Weave Studio"
+Section "Lemon Studio"
     SetShellVarContext current
     Call CheckDestination
     ReadRegStr $0 HKCU "Software\Weave Studio" "InstallDir"
@@ -173,7 +173,7 @@ Section "Weave Studio"
         ExecWait '"$0\uninstall.exe" /S _?=$0' $1
         ${If} ${Errors}
         ${OrIf} $1 != 0
-            MessageBox MB_ICONSTOP "请退出正在运行的 Weave Studio，再重新安装。" /SD IDOK
+            MessageBox MB_ICONSTOP "请退出正在运行的 Lemon Studio，再重新安装。" /SD IDOK
             SetErrorLevel 1
             Abort
         ${EndIf}
@@ -190,14 +190,14 @@ Section "Weave Studio"
     IfErrors extractionFailed
     WriteUninstaller "$INSTDIR\uninstall.exe"
     IfErrors extractionFailed
-    CreateDirectory "$SMPROGRAMS\Weave Studio"
-    CreateShortCut "$SMPROGRAMS\Weave Studio\Weave Studio.lnk" "$INSTDIR\WeaveStudio.exe"
-    CreateShortCut "$SMPROGRAMS\Weave Studio\卸载 Weave Studio.lnk" "$INSTDIR\uninstall.exe"
-    CreateShortCut "$DESKTOP\Weave Studio.lnk" "$INSTDIR\WeaveStudio.exe"
+    CreateDirectory "$SMPROGRAMS\Lemon Studio"
+    CreateShortCut "$SMPROGRAMS\Lemon Studio\Lemon Studio.lnk" "$INSTDIR\WeaveStudio.exe"
+    CreateShortCut "$SMPROGRAMS\Lemon Studio\卸载 Lemon Studio.lnk" "$INSTDIR\uninstall.exe"
+    CreateShortCut "$DESKTOP\Lemon Studio.lnk" "$INSTDIR\WeaveStudio.exe"
     WriteRegStr HKCU "Software\Weave Studio" "InstallDir" "$INSTDIR"
-    WriteRegStr HKCU "${UNINSTALL_REG}" "DisplayName" "Weave Studio"
+    WriteRegStr HKCU "${UNINSTALL_REG}" "DisplayName" "Lemon Studio"
     WriteRegStr HKCU "${UNINSTALL_REG}" "DisplayVersion" "${VERSION}"
-    WriteRegStr HKCU "${UNINSTALL_REG}" "Publisher" "Weave Studio"
+    WriteRegStr HKCU "${UNINSTALL_REG}" "Publisher" "Lemon Studio"
     WriteRegStr HKCU "${UNINSTALL_REG}" "DisplayIcon" "$INSTDIR\WeaveStudio.exe"
     WriteRegStr HKCU "${UNINSTALL_REG}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNINSTALL_REG}" "UninstallString" '"$INSTDIR\uninstall.exe"'
@@ -221,7 +221,7 @@ Section "Uninstall"
         ExecWait '"$INSTDIR\WeaveStudio.exe" --quit' $0
         ${If} ${Errors}
         ${OrIf} $0 != 0
-            MessageBox MB_ICONSTOP "请先从通知区域退出 Weave Studio，再卸载。" /SD IDOK
+            MessageBox MB_ICONSTOP "请先从通知区域退出 Lemon Studio，再卸载。" /SD IDOK
             SetErrorLevel 1
             Abort
         ${EndIf}
@@ -236,13 +236,17 @@ Section "Uninstall"
             ${EndIf}
             IntOp $1 $1 + 1
             ${If} $1 >= 50
-                MessageBox MB_ICONSTOP "Weave Studio 程序文件仍被占用。请稍后重新运行卸载程序。" /SD IDOK
+                MessageBox MB_ICONSTOP "Lemon Studio 程序文件仍被占用。请稍后重新运行卸载程序。" /SD IDOK
                 SetErrorLevel 1
                 Abort
             ${EndIf}
             Sleep 100
         ${Loop}
     ${EndIf}
+    Delete "$DESKTOP\Lemon Studio.lnk"
+    Delete "$SMPROGRAMS\Lemon Studio\Lemon Studio.lnk"
+    Delete "$SMPROGRAMS\Lemon Studio\卸载 Lemon Studio.lnk"
+    RMDir "$SMPROGRAMS\Lemon Studio"
     Delete "$DESKTOP\Weave Studio.lnk"
     Delete "$SMPROGRAMS\Weave Studio\Weave Studio.lnk"
     Delete "$SMPROGRAMS\Weave Studio\卸载 Weave Studio.lnk"

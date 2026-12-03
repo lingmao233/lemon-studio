@@ -120,7 +120,7 @@ try {
     Copy-Item -LiteralPath $bootstrapper -Destination $webview
     $icon = Join-Path $root 'apps/web/public/favicon.ico'
     $assembly = Join-Path $work 'Version.cs'
-    [IO.File]::WriteAllText($assembly, "[assembly: System.Reflection.AssemblyProduct(""Weave Studio"")]`n[assembly: System.Reflection.AssemblyFileVersion(""$Version.0"")]")
+    [IO.File]::WriteAllText($assembly, "[assembly: System.Reflection.AssemblyProduct(""Lemon Studio"")]`n[assembly: System.Reflection.AssemblyFileVersion(""$Version.0"")]")
     & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/reference:$core" "/reference:$forms" "/win32icon:$icon" "/out:$payload/WeaveStudio.exe" (Join-Path $PSScriptRoot 'WeaveStudio.cs') (Join-Path $PSScriptRoot 'DesktopWindow.cs') $assembly
     Require-Exit 'Building the desktop window and tray launcher'
     # Same Unicode NSIS distribution and checksum as this checkout's electron-builder.
@@ -140,7 +140,7 @@ try {
         }
     )
     [IO.File]::WriteAllLines($list, [string[]]$lines, (New-Object Text.UTF8Encoding $true))
-    $out = Join-Path $OutputDirectory "Weave-Studio-$Version-windows-x64.exe"
+    $out = Join-Path $OutputDirectory "Lemon-Studio-$Version-windows-x64.exe"
     $env:NSISDIR = $nsis
     & (Join-Path $nsis 'Bin/makensis.exe') /V2 /INPUTCHARSET UTF8 "/DVERSION=$Version" "/DOUTPUT=$out" "/DPAYLOAD=$payload" "/DICON=$icon" "/DUNINSTALL_LIST=$list" (Join-Path $PSScriptRoot 'weave.nsi')
     Require-Exit 'Creating Windows installer'

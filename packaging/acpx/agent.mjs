@@ -3,7 +3,7 @@ import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
 import * as NodeURL from "node:url";
 
-const signature = "Weave Studio · acpx";
+const signature = "Lemon Studio · acpx";
 const targetKey = "WEAVE_ACPX_TARGET";
 const launchKey = "WEAVE_ACPX_LAUNCH";
 

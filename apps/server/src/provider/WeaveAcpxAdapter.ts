@@ -98,7 +98,7 @@ export const withWeaveAcpx = Effect.fn("withWeaveAcpx")(function* (instance: Pro
           return yield* new AcpErrors.AcpSpawnError({
             command: "acpx",
             cause: new Error(
-              "Missing Weave acpx runtime. Reinstall Weave Studio or install packaging/acpx dependencies.",
+              "Missing Weave acpx runtime. Reinstall Lemon Studio or install packaging/acpx dependencies.",
             ),
           });
         }

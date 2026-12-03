@@ -18,7 +18,7 @@ internal sealed class DesktopWindow : Form {
 
     internal DesktopWindow(string data, Action reconnect) {
         profile = Path.Combine(data, "webview2");
-        Text = "Weave Studio";
+        Text = "Lemon Studio";
         StartPosition = FormStartPosition.CenterScreen;
         var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
         Size = new Size(Math.Min(1280, screen.Width), Math.Min(860, screen.Height));

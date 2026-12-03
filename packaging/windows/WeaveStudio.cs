@@ -12,7 +12,7 @@ using Microsoft.Win32.SafeHandles;
 // Build with the Windows .NET Framework compiler. The tray owns the local server.
 internal static class WeaveStudio {
     static readonly string install = AppDomain.CurrentDomain.BaseDirectory;
-    static readonly string app = "Weave Studio";
+    static readonly string app = "Lemon Studio";
     static string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WeaveStudio", "data");
     static int port = 4783;
     static bool noBrowser, stopping, ready, pairing;
@@ -68,7 +68,7 @@ internal static class WeaveStudio {
                     tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
                     tray.Text = app + " · 正在启动";
                     menu.Items.Add("打开协作画布", null, delegate { OpenCanvas(); });
-                    menu.Items.Add("退出 Weave Studio", null, delegate { Stop(); });
+                    menu.Items.Add("退出 Lemon Studio", null, delegate { Stop(); });
                     tray.ContextMenuStrip = menu;
                     tray.DoubleClick += delegate { OpenCanvas(); };
                     tray.Visible = true;

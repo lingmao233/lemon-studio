@@ -119,7 +119,7 @@ export const bundledAcpxAdapter = Effect.fn("AcpxHarness.bundledAdapter")(functi
       driver,
       instanceId,
       detail:
-        "找不到锁定版本的 ACP 适配器。请重新安装 Weave Studio，源码版请先在 packaging/acpx 运行 npm ci。",
+        "找不到锁定版本的 ACP 适配器。请重新安装 Lemon Studio，源码版请先在 packaging/acpx 运行 npm ci。",
     });
   }
   const executable = (yield* HostProcess.IsExecutable)

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Weave Studio",
-  "short_name": "Weave Studio",
+  "name": "Lemon Studio",
+  "short_name": "Lemon Studio",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
