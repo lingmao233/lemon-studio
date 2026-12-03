@@ -52,6 +52,11 @@ import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { TEST_PRESETS } from "./weaveCanvas.logic";
 import {
+  loadWeaveCollaborationPrefs,
+  saveWeaveCollaborationPrefs,
+  type StoredWeaveCollaborationPrefs,
+} from "./weaveCollaborationPrefs";
+import {
   applyWeaveShellTheme,
   roleCardArt,
   roleCardMeta,
@@ -114,12 +119,65 @@ function WeaveStartForm(
   const [dialogGoal, setDialogGoal] = useState("");
   const goal = chat?.goal ?? dialogGoal;
   const setGoal = chat?.onGoalChange ?? setDialogGoal;
-  const [planChoice, setPlanChoice] = useState<ModelSelection | null>(null);
-  const [workChoice, setWorkChoice] = useState<ModelSelection | null>(null);
-  const [test, setTest] = useState<TestPreset>("auto");
-  const [rounds, setRounds] = useState("6");
-  const [goalMode, setGoalMode] = useState(false);
-  const [agentBackend, setAgentBackend] = useState<"acpx" | "native">("acpx");
+  const [initialPrefs] = useState(() =>
+    loadWeaveCollaborationPrefs(environmentId, { validTestPresets: TEST_PRESETS }),
+  );
+  const [planChoice, setPlanChoice] = useState<ModelSelection | null>(
+    () => initialPrefs.planner ?? null,
+  );
+  const [workChoice, setWorkChoice] = useState<ModelSelection | null>(
+    () => initialPrefs.worker ?? null,
+  );
+  const [test, setTest] = useState<TestPreset>(() =>
+    initialPrefs.testPreset && Object.hasOwn(TEST_PRESETS, initialPrefs.testPreset)
+      ? (initialPrefs.testPreset as TestPreset)
+      : "auto",
+  );
+  const [rounds, setRounds] = useState(() => initialPrefs.rounds ?? "6");
+  const [goalMode, setGoalMode] = useState(() => initialPrefs.goalMode ?? false);
+  const [agentBackend, setAgentBackend] = useState<"acpx" | "native">(
+    () => initialPrefs.agentBackend ?? "acpx",
+  );
+  const persistPrefs = (patch: Partial<StoredWeaveCollaborationPrefs>) => {
+    const current = loadWeaveCollaborationPrefs(environmentId, { validTestPresets: TEST_PRESETS });
+    saveWeaveCollaborationPrefs(environmentId, {
+      ...current,
+      ...(planChoice ? { planner: planChoice } : {}),
+      ...(workChoice ? { worker: workChoice } : {}),
+      testPreset: test,
+      rounds,
+      goalMode,
+      agentBackend,
+      ...patch,
+    });
+  };
+  const updatePlanChoice = (next: ModelSelection) => {
+    setPlanChoice(next);
+    persistPrefs({ planner: next });
+  };
+  const updateWorkChoice = (next: ModelSelection) => {
+    setWorkChoice(next);
+    persistPrefs({ worker: next });
+  };
+  const updateTest = (next: TestPreset) => {
+    setTest(next);
+    persistPrefs({ testPreset: next });
+  };
+  const updateRounds = (next: string) => {
+    setRounds(next);
+    const parsed = Number(next.trim());
+    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 20) {
+      persistPrefs({ rounds: String(parsed) });
+    }
+  };
+  const updateGoalMode = (next: boolean) => {
+    setGoalMode(next);
+    persistPrefs({ goalMode: next });
+  };
+  const updateAgentBackend = (next: "acpx" | "native") => {
+    setAgentBackend(next);
+    persistPrefs({ agentBackend: next });
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -167,12 +225,18 @@ function WeaveStartForm(
         })
         .find((selection) => selection !== null) ?? null);
   const initialPlanner = chat?.initialPlanner ?? null;
+  const effectivePlanChoice = ready(planChoice) ? planChoice : null;
+  const effectiveWorkChoice = ready(workChoice) ? workChoice : null;
   const planRole = resolveWeaveRoleModel(
-    planChoice ?? (ready(initialPlanner) ? initialPlanner : fallback),
+    effectivePlanChoice ?? (ready(initialPlanner) ? initialPlanner : fallback),
     entries,
-    planChoice?.options,
+    effectivePlanChoice?.options,
   );
-  const workRole = resolveWeaveRoleModel(workChoice ?? fallback, entries, workChoice?.options);
+  const workRole = resolveWeaveRoleModel(
+    effectiveWorkChoice ?? fallback,
+    entries,
+    effectiveWorkChoice?.options,
+  );
   const planner = planRole.selection;
   const worker = workRole.selection;
   const unsupportedBackend =
@@ -223,6 +287,7 @@ function WeaveStartForm(
 
   const submit = async () => {
     if (!valid || !project || !planner || !worker || inFlight.current) return;
+    persistPrefs({ planner, worker, testPreset: test, rounds, goalMode, agentBackend });
     inFlight.current = true;
     setBusy(true);
     setError(null);
@@ -308,7 +373,7 @@ function WeaveStartForm(
     </div>
   );
   const roleFields = (
-    <div className={cn("grid min-w-0 grid-cols-2", chat ? "gap-x-2 sm:gap-x-4" : "gap-3")}>
+    <div className={cn("grid min-w-0 grid-cols-2", chat ? "gap-x-1.5 sm:gap-x-3" : "gap-3")}>
       <div className={cn("min-w-0", !chat && "space-y-2 rounded-lg border p-3")}>
         <div
           className={cn(
@@ -319,7 +384,7 @@ function WeaveStartForm(
           <GitBranchIcon className={cn("text-info-foreground", chat ? "size-3" : "size-4")} />
           {chat ? gt("Planning model") : gt("Planner")}
         </div>
-        {modelPicker(gt("Planning model"), planRole, setPlanChoice)}
+        {modelPicker(gt("Planning model"), planRole, updatePlanChoice)}
       </div>
       <div className={cn("min-w-0", !chat && "space-y-2 rounded-lg border p-3")}>
         <div
@@ -331,7 +396,7 @@ function WeaveStartForm(
           <FileCode2Icon className={cn("text-guest-foreground", chat ? "size-3" : "size-4")} />
           {chat ? gt("Execution model") : gt("Worker")}
         </div>
-        {modelPicker(gt("Execution model"), workRole, setWorkChoice)}
+        {modelPicker(gt("Execution model"), workRole, updateWorkChoice)}
       </div>
     </div>
   );
@@ -351,7 +416,7 @@ function WeaveStartForm(
         id={id + "-goal-mode"}
         size="sm"
         checked={goalMode}
-        onCheckedChange={setGoalMode}
+        onCheckedChange={updateGoalMode}
         disabled={busy}
         aria-labelledby={id + "-goal-mode-label"}
         aria-describedby={id + "-goal-mode-description"}
@@ -377,7 +442,7 @@ function WeaveStartForm(
         <Select
           value={test}
           onValueChange={(value) => {
-            if (value && Object.hasOwn(TEST_PRESETS, value)) setTest(value as TestPreset);
+            if (value && Object.hasOwn(TEST_PRESETS, value)) updateTest(value as TestPreset);
           }}
         >
           <SelectTrigger id={id + "-test"} disabled={busy}>
@@ -403,7 +468,7 @@ function WeaveStartForm(
             step={1}
             disabled={busy}
             value={rounds}
-            onChange={(event) => setRounds(event.target.value)}
+            onChange={(event) => updateRounds(event.target.value)}
           />
         </div>
       )}
@@ -415,7 +480,7 @@ function WeaveStartForm(
       <Select
         value={agentBackend}
         onValueChange={(value) => {
-          if (value === "acpx" || value === "native") setAgentBackend(value);
+          if (value === "acpx" || value === "native") updateAgentBackend(value);
         }}
       >
         <SelectTrigger id={id + "-backend"} disabled={busy}>
@@ -513,8 +578,8 @@ function WeaveStartForm(
       >
         {goalInput}
         <div className="flex flex-wrap items-end gap-x-2 gap-y-2">
-          <div className="min-w-0 flex-1 basis-58">{roleFields}</div>
-          <div className="ms-auto flex items-center gap-1">
+          <div className="min-w-0 flex-1 basis-[24rem]">{roleFields}</div>
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             {goalModeToggle}
             <Popover>
               <PopoverTrigger

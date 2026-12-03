@@ -12,6 +12,7 @@ import {
 import { msg, useGT, useMessages } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 import { type ComponentProps, type CSSProperties, useState } from "react";
+import { cn } from "../../lib/utils";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -182,12 +183,18 @@ export function WeaveRoleModelPicker({
       : null;
   const currentArt = entry ? roleCardArt(entry, providerConfig) : null;
   const currentArtMeta = currentArt ? roleCardMeta(currentArt) : null;
+  const effortValueLabel = descriptor
+    ? (selectedLabel ?? gt("Provider default"))
+    : gt("Not reported");
   return (
     <div
       role="group"
       aria-label={picker.triggerAriaLabel}
       data-weave-role-slot=""
-      className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"
+      className={cn(
+        "flex min-w-0 items-center",
+        compact ? "flex-nowrap gap-1" : "flex-wrap gap-x-1.5 gap-y-1",
+      )}
       style={
         currentArtMeta
           ? ({
@@ -228,7 +235,9 @@ export function WeaveRoleModelPicker({
       )}
       <ProviderModelPicker
         {...picker}
-        {...(compact ? ({ size: "xs", triggerClassName: "max-w-full" } as const) : {})}
+        {...(compact
+          ? ({ size: "xs", triggerClassName: "min-w-0 shrink max-w-[10.5rem] px-1.5" } as const)
+          : {})}
         activeInstanceId={instanceId}
         model={selection?.model ?? ""}
         lockedProvider={null}
@@ -315,25 +324,31 @@ export function WeaveRoleModelPicker({
       />
       {gatewayDialog}
       {selection && (
-        <Button
-          type="button"
-          variant="ghost-muted"
-          size="xs"
-          disabled={picker.disabled}
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          aria-label={label}
-          onClick={() => {
-            setOpenToCurrentCard(true);
-            setOpen(true);
-          }}
-          className="min-w-0 max-w-full"
+        <SharedTooltipTrigger
+          label={`${label} · ${effortValueLabel}`}
+          render={
+            <Button
+              type="button"
+              variant="ghost-muted"
+              size="xs"
+              disabled={picker.disabled}
+              aria-expanded={open}
+              aria-haspopup="dialog"
+              aria-label={label}
+              onClick={() => {
+                setOpenToCurrentCard(true);
+                setOpen(true);
+              }}
+              className={cn("min-w-0 whitespace-nowrap", compact ? "shrink-0" : "max-w-full")}
+            />
+          }
         >
-          <GaugeIcon className="size-3.5" />
+          <GaugeIcon className="size-3.5 shrink-0" />
           <span className="truncate">
-            {label} · {descriptor ? (selectedLabel ?? gt("Provider default")) : gt("Not reported")}
+            <span className={compact ? "sr-only" : undefined}>{label} · </span>
+            {effortValueLabel}
           </span>
-        </Button>
+        </SharedTooltipTrigger>
       )}
     </div>
   );

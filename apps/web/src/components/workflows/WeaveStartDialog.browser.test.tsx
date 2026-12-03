@@ -19,6 +19,7 @@ import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { initializeI18n } from "../../i18n/initializeI18n";
 import { TEST_PRESETS } from "./weaveCanvas.logic";
 import WeaveStartDialog, { WeaveChatComposer } from "./WeaveStartDialog";
+import { clearWeaveCollaborationPrefs } from "./weaveCollaborationPrefs";
 
 const environmentId = EnvironmentId.make("local");
 const instanceId = ProviderInstanceId.make("codex");
@@ -233,6 +234,7 @@ function Draft(props: Options) {
 }
 
 function reset() {
+  clearWeaveCollaborationPrefs(environmentId);
   state.workflowsEnabled = true;
   state.start.mockReset().mockReturnValue(Effect.succeed({ runId: "run-42" }));
   state.refresh.mockReset().mockReturnValue(Effect.succeed({ providers: [] }));
